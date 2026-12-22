@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Guarde 515 | Safety &amp; Security Services</title>
+  <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Guarde 515" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <style>
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe { padding-bottom: max(env(safe-area-inset-bottom, 12px), 12px); }
+    .tactical-gradient { background: linear-gradient(135deg, #09090b 0%, #18181b 60%, #2a0a0a 100%); }
+    .input-box {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 0.75rem;
+      padding: 0.6rem 0.8rem; font-size: 0.8rem; background: #ffffff;
+      color: #0f172a; outline: none; transition: all 0.15s;
+    }
+    .input-box:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14); }
+    .nav-btn.active { color: #dc2626; }
+    .nav-btn.active .nav-indicator { opacity: 1; transform: scaleX(1); }
+    .nav-indicator { opacity: 0; transform: scaleX(0); transition: all 0.2s; }
+    #qrReader video { border-radius: 1rem; object-fit: cover; }
+
+    /* Print Mode for Daily Report & Barcode Stickers */
+    #printArea { display: none; }
+    @media print {
+      body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+      #appShell, #toastContainer, #loadingOverlay, #cameraModal, #scannerModal, #loginModal, #personelModal { display: none !important; }
+      #printArea { display: block !important; width: 100%; color: #000; font-family: 'Inter', sans-serif; }
+      .page-break { page-break-after: always; }
+      .sticker-card { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-zinc-900 text-slate-800 flex justify-center min-h-[100dvh] select-none">
+
+<!-- MAIN APP SHELL -->
+<div id="appShell" class="w-full max-w-md h-[100dvh] bg-slate-100 flex flex-col relative overflow-hidden sm:shadow-2xl sm:border-x sm:border-zinc-800">
+
+  <!-- TOP HEADER -->
+  <header class="tactical-gradient text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-lg border-b-2 border-red-600 shrink-0">
+    <div class="flex items-center space-x-2.5 min-w-0">
+      <div class="w-11 h-11 rounded-xl bg-zinc-950 border border-red-600/50 flex items-center justify-center overflow-hidden shadow-md shrink-0 p-0.5">
+        <img id="headerLogo" src="icon-192.png" alt="Guarde 515" class="w-full h-full object-contain" />
+      </div>
+      <div class="min-w-0">
+        <p class="text-[8.5px] font-bold tracking-[0.18em] text-amber-400 uppercase leading-none">SAFETY &amp; SECURITY</p>
+        <div class="flex items-center gap-1.5 mt-1">
+          <h1 class="text-[16px] font-black tracking-wider text-white leading-none">GUARDE 515</h1>
+          <span class="bg-red-600 text-white text-[8.5px] font-extrabold px-1.5 py-0.5 rounded leading-none">V1.0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnInstallPwa" onclick="installPwa()" class="hidden bg-amber-500 hover:bg-amber-400 text-zinc-950 px-2 py-1.5 rounded-lg text-[10px] font-extrabold shadow transition">
+        <i class="fa-solid fa-download mr-1"></i>Install
+      </button>
+      <button onclick="openLoginModal()" class="bg-zinc-800/90 hover:bg-zinc-700 text-white border border-zinc-600 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 max-w-[125px] shadow">
+        <span id="headerOnlineDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="headerUserShort" class="text-[11px] truncate">Login Akun</span>
+        <i class="fa-solid fa-chevron-down text-[9px] text-zinc-400 shrink-0"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ACTIVE USER & SITE CONTEXT BAR -->
+  <div id="userBanner" class="hidden bg-zinc-950 text-zinc-200 px-4 py-2 flex items-center justify-between text-[11px] border-b border-zinc-800 shrink-0">
+    <div class="min-w-0 pr-2">
+      <div class="flex items-center gap-1.5">
+        <span id="bannerRole" class="bg-red-600/20 text-red-400 border border-red-500/40 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase"></span>
+        <span id="bannerRegu" class="bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded text-[9px] font-bold"></span>
+        <span id="bannerName" class="font-bold text-white truncate"></span>
+      </div>
+      <div class="text-[10px] text-zinc-400 mt-0.5 flex items-center gap-1 truncate">
+        <i class="fa-solid fa-location-dot text-red-500"></i>
+        <span id="bannerSite" class="truncate"></span>
+      </div>
+    </div>
+    <button onclick="logoutUser()" title="Keluar Akun" class="text-zinc-400 hover:text-red-400 bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 rounded-lg text-[10px] font-bold shrink-0">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </button>
+  </div>
+
+  <!-- MAIN SCROLLABLE CONTENT -->
+  <main id="mainContent" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4 pb-24">
+
+    <!-- PROMPT LOGIN STATE (IF NOT LOGGED IN) -->
+    <div id="guestCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center space-y-4 mt-4">
+      <div class="w-24 h-24 mx-auto rounded-2xl bg-zinc-950 p-2.5 border-2 border-red-600 shadow-lg flex items-center justify-center">
+        <img id="guestLogo" src="icon-512.png" alt="Logo Guarde 515" class="w-full h-full object-contain" />
+      </div>
+      <div>
+        <h2 class="text-lg font-black text-zinc-900 tracking-wide">GUARDE 515 OPS</h2>
+        <p class="text-xs text-slate-500 mt-1">Sistem Absensi Shift 12 Jam, Patroli Barcode GPS, Laporan Kegiatan &amp; Buku Mutasi Multi-Site.</p>
+      </div>
+      <button onclick="openLoginModal()" class="w-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white font-extrabold text-sm py-3.5 rounded-xl shadow-lg shadow-red-600/25 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>MASUK AKUN PERSONEL</span>
+      </button>
+      <p id="syncStatusText" class="text-[10px] text-slate-400">Menghubungkan ke server Guarde 515...</p>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- TAB 1: ABSENSI (SHIFT 12 JAM + GPS + LIVE SELFIE)                  -->
+    <!-- ================================================================== -->
+    <section id="tab-absensi" class="tab-panel hidden space-y-3.5">
+
+      <!-- DIGITAL CLOCK & SHIFT CARD -->
+      <div class="tactical-gradient text-white rounded-2xl p-4 shadow-md border border-zinc-800 relative overflow-hidden">
+        <div class="flex justify-between items-start">
+          <div>
+            <p id="liveDateText" class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">-</p>
+            <div class="flex items-baseline gap-1.5 mt-0.5">
+              <span id="liveClockText" class="text-3xl font-black tracking-tight font-mono text-white">00:00:00</span>
+              <span class="text-[11px] font-bold text-amber-400">WIB</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-[9px] uppercase tracking-wider text-zinc-400 block">Status Hari Ini</span>
+            <span id="todayAbsenBadge" class="inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-zinc-800 text-zinc-300 border border-zinc-700">Belum Absen</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-3.5 pt-3 border-t border-zinc-800/80">
+          <div class="bg-zinc-900/80 rounded-xl p-2.5 border border-zinc-800">
+            <span class="text-[9px] font-bold text-zinc-400 uppercase block">Clock In</span>
+            <span id="todayClockIn" class="text-sm font-black text-emerald-400 font-mono">--:--:--</span>
+          </div>
+          <div class="bg-zinc-900/80 rounded-xl p-2.5 border border-zinc-800">
+            <span class="text-[9px] font-bold text-zinc-400 uppercase block">Clock Out</span>
+            <span id="todayClockOut" class="text-sm font-black text-amber-400 font-mono">--:--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GPS GEOFENCING CARD -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div id="gpsIconWrap" class="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+              <i class="fa-solid fa-satellite-dish"></i>
+            </div>
+            <div>
+              <p class="text-xs font-extrabold text-slate-800">Validasi GPS Geofencing</p>
+              <p id="gpsCoordText" class="text-[10px] text-slate-500 font-mono">Mencari sinyal satelit...</p>
+            </div>
+          </div>
+          <button onclick="refreshGPS()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg text-[10px] font-bold">
+            <i class="fa-solid fa-rotate mr-1"></i>Refresh
+          </button>
+        </div>
+
+        <div id="gpsStatusPill" class="px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-between">
+          <span>Menunggu koordinat GPS...</span>
+          <span id="gpsDistanceBadge" class="font-mono">- m</span>
+        </div>
+      </div>
+
+      <!-- FORM PENGATURAN SHIFT 12 JAM -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Site Lokasi Tugas</label>
+          <select id="absenSiteSelect" onchange="updateGpsDistanceUI()" class="input-box font-semibold"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Pola Shift (12 Jam)</label>
+            <select id="absenShiftSelect" class="input-box font-semibold">
+              <option value="Shift Pagi (07:00-19:00)">Shift Pagi (07-19)</option>
+              <option value="Shift Malam (19:00-07:00)">Shift Malam (19-07)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Kategori Dinas</label>
+            <select id="absenKategoriSelect" class="input-box font-semibold">
+              <option value="Reguler">Reguler (12 Jam)</option>
+              <option value="Lembur">Lembur</option>
+              <option value="Backup">Backup / BKO</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- DINAS LUAR TOGGLE -->
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          <label class="flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-xs font-bold text-slate-700 block">Mode Dinas Luar / BKO Luar Radius</span>
+              <span class="text-[10px] text-slate-500">Aktifkan hanya jika bertugas di luar titik site</span>
+            </div>
+            <input type="checkbox" id="absenDinasLuar" onchange="toggleDinasLuarUI()" class="w-4 h-4 accent-red-600 rounded" />
+          </label>
+          <input type="text" id="absenKeterangan" placeholder="Keterangan tugas (wajib diisi jika Dinas Luar)..." class="input-box mt-2 hidden" />
+        </div>
+
+        <!-- ACTION BUTTONS -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <button onclick="startAbsenFlow('IN')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-emerald-600/25 transition flex flex-col items-center justify-center gap-1">
+            <i class="fa-solid fa-camera text-xl"></i>
+            <span class="text-xs font-black tracking-wide">ABSEN MASUK</span>
+            <span class="text-[9px] text-emerald-100">Live Selfie + GPS</span>
+          </button>
+          <button onclick="startAbsenFlow('OUT')" class="bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-red-600/25 transition flex flex-col items-center justify-center gap-1">
+            <i class="fa-solid fa-person-walking-arrow-right text-xl"></i>
+            <span class="text-xs font-black tracking-wide">ABSEN PULANG</span>
+            <span class="text-[9px] text-red-100">Live Selfie + GPS</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 2: PATROLI (SCAN BARCODE/QR + GPS + FOTO LIVE)                 -->
+    <!-- ================================================================== -->
+    <section id="tab-patroli" class="tab-panel hidden space-y-3.5">
+
+      <!-- HEADER PATROLI & TOMBOL SCAN -->
+      <div class="tactical-gradient text-white rounded-2xl p-4 shadow-md border border-zinc-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-black tracking-wide flex items-center gap-1.5">
+              <i class="fa-solid fa-qrcode text-amber-400"></i> GUARD TOUR PATROLI
+            </h2>
+            <p class="text-[10px] text-zinc-400 mt-0.5">Wajib Scan Barcode/QR + GPS dalam radius + Foto Live</p>
+          </div>
+          <span id="patroliProgressBadge" class="bg-red-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full">0/0</span>
+        </div>
+
+        <div class="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
+          <div id="patroliProgressBar" class="bg-gradient-to-r from-red-500 to-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <button onclick="openBarcodeScanner()" class="w-full bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white font-black text-xs py-3.5 rounded-xl shadow-lg shadow-red-600/30 flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-barcode text-base"></i>
+            <span>SCAN BARCODE / QR TITIK PATROLI</span>
+          </button>
+          <button onclick="toggleManualBarcode()" class="text-[10px] text-zinc-400 hover:text-amber-300 underline text-center py-0.5">
+            Kamera tidak membaca? Input kode barcode manual
+          </button>
+        </div>
+
+        <div id="manualBarcodeBox" class="hidden flex gap-2 pt-1">
+          <input type="text" id="manualBarcodeInput" placeholder="Contoh: G515-HRM-01" class="flex-1 bg-zinc-900 border border-zinc-700 text-white rounded-xl px-3 py-2 text-xs uppercase font-mono outline-none focus:border-amber-400" />
+          <button onclick="processScannedBarcode(document.getElementById('manualBarcodeInput').value)" class="bg-amber-500 text-zinc-950 font-black text-xs px-4 rounded-xl">Cek</button>
+        </div>
+      </div>
+
+      <!-- FORM SUBMIT PATROLI (MUNCUL SETELAH SCAN VALID) -->
+      <div id="patroliFormCard" class="hidden bg-white rounded-2xl p-4 shadow-md border-2 border-red-600 space-y-3">
+        <div class="flex items-start justify-between border-b border-slate-100 pb-2.5">
+          <div>
+            <span id="patroliScannedCode" class="bg-zinc-900 text-amber-400 font-mono text-[10px] font-bold px-2 py-0.5 rounded"></span>
+            <h3 id="patroliScannedName" class="text-sm font-black text-slate-900 mt-1"></h3>
+            <p id="patroliScannedMeta" class="text-[11px] text-slate-500"></p>
+          </div>
+          <button onclick="cancelPatroliForm()" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1.5">Status Kondisi Area</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btnKondisiAman" onclick="setPatroliKondisi('Aman')" class="py-2.5 rounded-xl text-xs font-extrabold border-2 border-emerald-600 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-circle-check"></i> AMAN
+            </button>
+            <button type="button" id="btnKondisiTemuan" onclick="setPatroliKondisi('Ada Temuan')" class="py-2.5 rounded-xl text-xs font-extrabold border-2 border-slate-200 bg-white text-slate-600 flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-triangle-exclamation"></i> ADA TEMUAN
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Catatan Situasi / Temuan</label>
+          <textarea id="patroliCatatan" rows="2" placeholder="Contoh: Situasi aman terkendali / Pintu ruang panel belum terkunci..." class="input-box"></textarea>
+        </div>
+
+        <!-- LIVE PHOTO CAPTURE FOR PATROLI -->
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Foto Live Area (Wajib Kamera Langsung)</label>
+          <div id="patroliPhotoPreviewWrap" class="hidden relative mb-2 rounded-xl overflow-hidden border border-slate-200">
+            <img id="patroliPhotoPreview" class="w-full h-44 object-cover" />
+            <button onclick="clearCapturedPhoto('patroli')" class="absolute top-2 right-2 bg-red-600 text-white w-7 h-7 rounded-full text-xs shadow"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <button onclick="openCameraFor('patroli', 'environment', 'PATROLI')" class="w-full border-2 border-dashed border-slate-300 hover:border-red-500 rounded-xl py-3 text-xs font-bold text-slate-600 flex items-center justify-center gap-2 bg-slate-50">
+            <i class="fa-solid fa-camera text-red-600"></i>
+            <span id="patroliPhotoBtnLabel">Ambil Foto Live Titik Patroli</span>
+          </button>
+        </div>
+
+        <button onclick="submitPatroli()" class="w-full bg-zinc-900 hover:bg-black text-amber-400 font-black text-xs py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>KIRIM LAPORAN PATROLI</span>
+        </button>
+      </div>
+
+      <!-- DAFTAR CHECKLIST TITIK PATROLI SITE -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-black text-slate-800 uppercase tracking-wide">Daftar Titik Patroli</h3>
+          <select id="patroliSiteFilter" onchange="renderPatroliCheckpoints()" class="text-[11px] font-bold border border-slate-200 rounded-lg px-2 py-1 bg-slate-50 outline-none"></select>
+        </div>
+        <div id="patroliChecklistContainer" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 3: LAPORAN (KEGIATAN, SERAH TERIMA MUTASI, & IZIN/CUTI)        -->
+    <!-- ================================================================== -->
+    <section id="tab-laporan" class="tab-panel hidden space-y-3.5">
+
+      <!-- SUB-TAB SWITCHER -->
+      <div class="grid grid-cols-3 gap-1.5 bg-zinc-900 p-1.5 rounded-2xl shadow-sm">
+        <button onclick="switchLaporanSub('kegiatan')" id="subBtn-kegiatan" class="laporan-sub-btn bg-red-600 text-white text-[11px] font-extrabold py-2 rounded-xl transition">Kegiatan</button>
+        <button onclick="switchLaporanSub('mutasi')" id="subBtn-mutasi" class="laporan-sub-btn text-zinc-400 text-[11px] font-bold py-2 rounded-xl transition">Serah Terima</button>
+        <button onclick="switchLaporanSub('izin')" id="subBtn-izin" class="laporan-sub-btn text-zinc-400 text-[11px] font-bold py-2 rounded-xl transition">Izin / Tukar</button>
+      </div>
+
+      <!-- SUB-PANEL 3A: LAPORAN KEGIATAN / INSIDEN -->
+      <div id="subPanel-kegiatan" class="laporan-sub-panel bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+          <i class="fa-solid fa-clipboard-list text-red-600"></i>
+          <h3 class="text-xs font-black text-slate-800 uppercase">Form Laporan Kegiatan &amp; Insiden</h3>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Site</label>
+            <select id="kegSite" class="input-box font-semibold"></select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Kategori</label>
+            <select id="kegKategori" class="input-box font-semibold">
+              <option value="Kegiatan Rutin">Kegiatan Rutin</option>
+              <option value="Pengawasan Tamu / Vendor">Tamu / Vendor</option>
+              <option value="Pengamanan Parkir / Akses">Parkir / Akses</option>
+              <option value="Laporan Insiden / Darurat">Insiden / Darurat</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Area / Lokasi Spesifik</label>
+          <input type="text" id="kegArea" placeholder="Contoh: Pos Gerbang Utama / Area IGD" class="input-box" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Judul Kegiatan / Kejadian</label>
+          <input type="text" id="kegJudul" placeholder="Contoh: Pengawalan pengisian tabung oksigen / Pengaturan arus ambulans" class="input-box" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Uraian Lengkap (5W+1H)</label>
+          <textarea id="kegUraian" rows="3" placeholder="Jelaskan kronologi, pihak terkait, dan tindakan pengamanan yang dilakukan..." class="input-box"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <div id="keg1PhotoPreviewWrap" class="hidden relative mb-1.5 rounded-xl overflow-hidden border">
+              <img id="keg1PhotoPreview" class="w-full h-24 object-cover" />
+              <button onclick="clearCapturedPhoto('keg1')" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-[10px]"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <button onclick="openCameraFor('keg1', 'environment', 'KEGIATAN')" class="w-full border border-dashed border-slate-300 bg-slate-50 rounded-xl py-2.5 text-[11px] font-bold text-slate-700">
+              <i class="fa-solid fa-camera text-red-600 mr-1"></i>Foto 1 (Wajib)
+            </button>
+          </div>
+          <div>
+            <div id="keg2PhotoPreviewWrap" class="hidden relative mb-1.5 rounded-xl overflow-hidden border">
+              <img id="keg2PhotoPreview" class="w-full h-24 object-cover" />
+              <button onclick="clearCapturedPhoto('keg2')" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-[10px]"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <button onclick="openCameraFor('keg2', 'environment', 'KEGIATAN')" class="w-full border border-dashed border-slate-300 bg-slate-50 rounded-xl py-2.5 text-[11px] font-bold text-slate-700">
+              <i class="fa-solid fa-camera text-slate-500 mr-1"></i>Foto 2 (Opsional)
+            </button>
+          </div>
+        </div>
+
+        <button onclick="submitKegiatan()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black text-xs py-3.5 rounded-xl shadow-lg shadow-red-600/20">
+          <i class="fa-solid fa-paper-plane mr-1.5"></i>KIRIM LAPORAN KEGIATAN
+        </button>
+      </div>
+
+      <!-- SUB-PANEL 3B: SERAH TERIMA SHIFT (BUKU MUTASI) -->
+      <div id="subPanel-mutasi" class="laporan-sub-panel hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+          <i class="fa-solid fa-right-left text-amber-600"></i>
+          <h3 class="text-xs font-black text-slate-800 uppercase">Buku Mutasi &amp; Serah Terima Shift</h3>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Site</label>
+          <select id="mutSite" class="input-box font-semibold"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Shift &amp; Regu Lama</label>
+            <select id="mutShiftLama" class="input-box mb-1.5 text-xs">
+              <option value="Shift Pagi (07-19)">Shift Pagi (07-19)</option>
+              <option value="Shift Malam (19-07)">Shift Malam (19-07)</option>
+            </select>
+            <select id="mutReguLama" class="input-box text-xs">
+              <option value="Regu A">Regu A</option>
+              <option value="Regu B">Regu B</option>
+              <option value="Regu C">Regu C</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Shift &amp; Regu Baru</label>
+            <select id="mutShiftBaru" class="input-box mb-1.5 text-xs">
+              <option value="Shift Malam (19-07)">Shift Malam (19-07)</option>
+              <option value="Shift Pagi (07-19)">Shift Pagi (07-19)</option>
+            </select>
+            <select id="mutReguBaru" class="input-box text-xs">
+              <option value="Regu B">Regu B</option>
+              <option value="Regu C">Regu C</option>
+              <option value="Regu A">Regu A</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Petugas Penerima Shift</label>
+          <select id="mutPenerima" class="input-box font-semibold"></select>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Kondisi Pos &amp; Lingkungan</label>
+          <select id="mutKondisi" class="input-box font-semibold">
+            <option value="Aman, Bersih & Terkendali">Aman, Bersih &amp; Terkendali</option>
+            <option value="Aman Dengan Catatan Atensi">Aman Dengan Catatan Atensi</option>
+            <option value="Ada Kendala / Perlu Tindak Lanjut">Ada Kendala / Perlu Tindak Lanjut</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1.5">Checklist Inventaris Pos</label>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]" id="mutInventarisGroup">
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="HT & Charger" checked class="accent-red-600"> HT &amp; Charger</label>
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="Senter Patroli" checked class="accent-red-600"> Senter Patroli</label>
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="Tongkat T & Borgol" checked class="accent-red-600"> Tongkat &amp; Borgol</label>
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="Kunci Area Lengkap" checked class="accent-red-600"> Kunci Area</label>
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="Buku Tamu & Mutasi" checked class="accent-red-600"> Buku Tamu</label>
+            <label class="flex items-center gap-1.5 bg-slate-50 border rounded-lg p-2"><input type="checkbox" value="Payung & Jas Hujan" checked class="accent-red-600"> Jas Hujan</label>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Catatan Atensi / Pesan untuk Regu Berikutnya</label>
+          <textarea id="mutCatatan" rows="2" placeholder="Contoh: Vendor AC akan datang pukul 09.00, titip kunci ruang panel..." class="input-box"></textarea>
+        </div>
+
+        <div>
+          <div id="mutasiPhotoPreviewWrap" class="hidden relative mb-1.5 rounded-xl overflow-hidden border">
+            <img id="mutasiPhotoPreview" class="w-full h-36 object-cover" />
+            <button onclick="clearCapturedPhoto('mutasi')" class="absolute top-1.5 right-1.5 bg-red-600 text-white w-7 h-7 rounded-full text-xs"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <button onclick="openCameraFor('mutasi', 'environment', 'SERAH TERIMA')" class="w-full border border-dashed border-slate-300 bg-slate-50 rounded-xl py-2.5 text-xs font-bold text-slate-700">
+            <i class="fa-solid fa-camera text-amber-600 mr-1.5"></i>Ambil Foto Serah Terima Shift
+          </button>
+        </div>
+
+        <button onclick="submitMutasi()" class="w-full bg-zinc-900 hover:bg-black text-amber-400 font-black text-xs py-3.5 rounded-xl shadow-lg">
+          <i class="fa-solid fa-check-double mr-1.5"></i>SIMPAN SERAH TERIMA SHIFT
+        </button>
+      </div>
+
+      <!-- SUB-PANEL 3C: PENGAJUAN IZIN / SAKIT / CUTI / TUKAR SHIFT -->
+      <div id="subPanel-izin" class="laporan-sub-panel hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+          <i class="fa-solid fa-calendar-check text-blue-600"></i>
+          <h3 class="text-xs font-black text-slate-800 uppercase">Pengajuan Izin, Sakit, Cuti &amp; Tukar Shift</h3>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Jenis Pengajuan</label>
+          <select id="izinJenis" class="input-box font-semibold">
+            <option value="Izin">Izin</option>
+            <option value="Sakit">Sakit (Lampirkan Surat Dokter)</option>
+            <option value="Cuti">Cuti Tahunan</option>
+            <option value="Tukar Shift">Tukar Shift Antar Regu</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Tanggal Mulai</label>
+            <input type="date" id="izinMulai" class="input-box" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Tanggal Selesai</label>
+            <input type="date" id="izinSelesai" class="input-box" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Personel Pengganti / Backup Shift</label>
+          <select id="izinPengganti" class="input-box"></select>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Alasan Lengkap</label>
+          <textarea id="izinAlasan" rows="2" placeholder="Tuliskan alasan pengajuan secara jelas..." class="input-box"></textarea>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Lampiran Bukti / Surat Dokter (Opsional)</label>
+          <div id="izinPhotoPreviewWrap" class="hidden relative mb-1.5 rounded-xl overflow-hidden border">
+            <img id="izinPhotoPreview" class="w-full h-32 object-cover" />
+            <button onclick="clearCapturedPhoto('izin')" class="absolute top-1.5 right-1.5 bg-red-600 text-white w-6 h-6 rounded-full text-xs"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openCameraFor('izin', 'environment', 'BUKTI IZIN')" class="border border-dashed border-slate-300 bg-slate-50 rounded-xl py-2.5 text-[11px] font-bold text-slate-700">
+              <i class="fa-solid fa-camera text-blue-600 mr-1"></i>Foto Surat
+            </button>
+            <label class="border border-dashed border-slate-300 bg-slate-50 rounded-xl py-2.5 text-[11px] font-bold text-slate-700 text-center cursor-pointer">
+              <i class="fa-solid fa-image text-slate-500 mr-1"></i>Pilih File
+              <input type="file" accept="image/*" onchange="handleIzinFileUpload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <button onclick="submitIzin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3.5 rounded-xl shadow-lg shadow-blue-600/20">
+          <i class="fa-solid fa-paper-plane mr-1.5"></i>AJUKAN KE DANRU / KORLAP
+        </button>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 4: MONITORING & APPROVAL (REAL-TIME FEED + CETAK PDF)          -->
+    <!-- ================================================================== -->
+    <section id="tab-monitor" class="tab-panel hidden space-y-3.5">
+
+      <!-- FILTER BAR -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-black text-slate-800 uppercase flex items-center gap-1.5">
+            <i class="fa-solid fa-tower-broadcast text-red-600"></i> Monitoring Operasional
+          </h2>
+          <div class="flex gap-1.5">
+            <button onclick="printDailyReport()" class="bg-zinc-900 hover:bg-black text-amber-400 px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold">
+              <i class="fa-solid fa-file-pdf mr-1"></i>Cetak PDF
+            </button>
+            <button onclick="loadDashboard()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg text-[10px] font-bold">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input type="date" id="monDateFilter" onchange="loadDashboard()" class="input-box text-xs py-1.5" />
+          <select id="monSiteFilter" onchange="loadDashboard()" class="input-box text-xs py-1.5 font-semibold"></select>
+        </div>
+      </div>
+
+      <!-- KPI SUMMARY GRID -->
+      <div class="grid grid-cols-4 gap-2">
+        <div class="bg-white rounded-xl p-2.5 border border-slate-200 text-center shadow-sm">
+          <span class="text-[9px] font-bold text-slate-400 block">HADIR</span>
+          <span id="kpiHadir" class="text-lg font-black text-emerald-600">0</span>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 border border-slate-200 text-center shadow-sm">
+          <span class="text-[9px] font-bold text-slate-400 block">PATROLI</span>
+          <span id="kpiPatroli" class="text-lg font-black text-blue-600">0</span>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 border border-slate-200 text-center shadow-sm">
+          <span class="text-[9px] font-bold text-slate-400 block">TEMUAN</span>
+          <span id="kpiTemuan" class="text-lg font-black text-red-600">0</span>
+        </div>
+        <div class="bg-white rounded-xl p-2.5 border border-slate-200 text-center shadow-sm">
+          <span class="text-[9px] font-bold text-slate-400 block">IZIN</span>
+          <span id="kpiIzin" class="text-lg font-black text-amber-600">0</span>
+        </div>
+      </div>
+
+      <!-- FEED CATEGORY PILLS -->
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button onclick="switchMonitorFeed('absensi')" id="monFeedBtn-absensi" class="mon-feed-btn shrink-0 bg-zinc-900 text-white text-[11px] font-bold px-3 py-1.5 rounded-full">Absensi</button>
+        <button onclick="switchMonitorFeed('patroli')" id="monFeedBtn-patroli" class="mon-feed-btn shrink-0 bg-white border border-slate-200 text-slate-600 text-[11px] font-bold px-3 py-1.5 rounded-full">Patroli</button>
+        <button onclick="switchMonitorFeed('kegiatan')" id="monFeedBtn-kegiatan" class="mon-feed-btn shrink-0 bg-white border border-slate-200 text-slate-600 text-[11px] font-bold px-3 py-1.5 rounded-full">Kegiatan</button>
+        <button onclick="switchMonitorFeed('mutasi')" id="monFeedBtn-mutasi" class="mon-feed-btn shrink-0 bg-white border border-slate-200 text-slate-600 text-[11px] font-bold px-3 py-1.5 rounded-full">Mutasi</button>
+        <button onclick="switchMonitorFeed('izin')" id="monFeedBtn-izin" class="mon-feed-btn shrink-0 bg-white border border-slate-200 text-slate-600 text-[11px] font-bold px-3 py-1.5 rounded-full">Approval Izin</button>
+      </div>
+
+      <!-- DYNAMIC FEED LIST -->
+      <div id="monitorFeedContainer" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- TAB 5: ADMIN & CETAK STIKER BARCODE (ADMIN & KORLAP)               -->
+    <!-- ================================================================== -->
+    <section id="tab-admin" class="tab-panel hidden space-y-3.5">
+      <div class="grid grid-cols-4 gap-1 bg-zinc-900 p-1.5 rounded-2xl">
+        <button onclick="switchAdminSub('barcode')" id="admSubBtn-barcode" class="adm-sub-btn bg-red-600 text-white text-[10px] font-extrabold py-2 rounded-xl">Stiker QR</button>
+        <button onclick="switchAdminSub('personel')" id="admSubBtn-personel" class="adm-sub-btn text-zinc-400 text-[10px] font-bold py-2 rounded-xl">Personel</button>
+        <button onclick="switchAdminSub('titik')" id="admSubBtn-titik" class="adm-sub-btn text-zinc-400 text-[10px] font-bold py-2 rounded-xl">Titik Baru</button>
+        <button onclick="switchAdminSub('rekap')" id="admSubBtn-rekap" class="adm-sub-btn text-zinc-400 text-[10px] font-bold py-2 rounded-xl">Rekap</button>
+      </div>
+
+      <!-- ADMIN 5A: GENERATOR & CETAK STIKER BARCODE + QR -->
+      <div id="admPanel-barcode" class="adm-sub-panel space-y-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-black text-slate-800 uppercase">Generator Stiker Barcode + QR</h3>
+              <p class="text-[10px] text-slate-500">Siap cetak kertas stiker A4 untuk ditempel di titik patroli</p>
+            </div>
+            <button onclick="printBarcodeStickers()" class="bg-red-600 hover:bg-red-700 text-white text-[11px] font-black px-3 py-2 rounded-xl shadow">
+              <i class="fa-solid fa-print mr-1"></i>Cetak A4
+            </button>
+          </div>
+          <select id="barcodeSiteFilter" onchange="renderBarcodePreviewList()" class="input-box font-semibold text-xs"></select>
+        </div>
+        <div id="barcodePreviewContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- ADMIN 5B: KELOLA PERSONEL -->
+      <div id="admPanel-personel" class="adm-sub-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-black text-slate-800 uppercase">Database Personel Guarde 515</h3>
+            <p class="text-[10px] text-slate-500">Kelola Admin, Korlap, 3 Danru, dan Anggota Regu</p>
+          </div>
+          <button onclick="openPersonelModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-3 py-2 rounded-xl shadow">
+            <i class="fa-solid fa-user-plus mr-1"></i>Tambah
+          </button>
+        </div>
+        <div id="adminPersonelList" class="space-y-2"></div>
+      </div>
+
+      <!-- ADMIN 5C: TAMBAH TITIK PATROLI BARU -->
+      <div id="admPanel-titik" class="adm-sub-panel hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h3 class="text-xs font-black text-slate-800 uppercase border-b pb-2">Tambah Titik Patroli Barcode Baru</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Kode Barcode (Unik)</label>
+            <input type="text" id="newTitikKode" placeholder="G515-HRM-06" class="input-box uppercase font-mono" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Urutan</label>
+            <input type="number" id="newTitikUrutan" value="6" class="input-box" />
+          </div>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Site Penempatan</label>
+          <select id="newTitikSite" class="input-box font-semibold"></select>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Nama Titik Patroli</label>
+          <input type="text" id="newTitikNama" placeholder="Contoh: Ruang Farmasi & Gudang Obat" class="input-box" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Lantai / Area</label>
+            <input type="text" id="newTitikArea" placeholder="Lantai 1" class="input-box" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Wajib Foto Live?</label>
+            <select id="newTitikFoto" class="input-box font-semibold">
+              <option value="YA">YA</option>
+              <option value="TIDAK">TIDAK</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="submitNewTitik()" class="w-full bg-zinc-900 text-amber-400 font-black text-xs py-3 rounded-xl">
+          <i class="fa-solid fa-plus-circle mr-1.5"></i>SIMPAN TITIK PATROLI
+        </button>
+      </div>
+
+      <!-- ADMIN 5D: REKAP ABSENSI & KINERJA -->
+      <div id="admPanel-rekap" class="adm-sub-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between gap-2">
+          <select id="rekapSiteFilter" onchange="loadRekapTable()" class="input-box text-xs py-1.5 font-semibold flex-1"></select>
+          <button onclick="loadRekapTable()" class="bg-zinc-900 text-amber-400 px-3 py-2 rounded-xl text-[11px] font-bold shrink-0">
+            <i class="fa-solid fa-rotate mr-1"></i>Muat
+          </button>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+          <table class="w-full text-[11px] text-left">
+            <thead class="bg-zinc-900 text-white uppercase text-[9.5px]">
+              <tr>
+                <th class="px-3 py-2.5">Personel</th>
+                <th class="px-2 py-2.5 text-center">H12</th>
+                <th class="px-2 py-2.5 text-center">L/B</th>
+                <th class="px-2 py-2.5 text-center">I/S/C</th>
+                <th class="px-2 py-2.5 text-center">Ptr</th>
+                <th class="px-2 py-2.5 text-center">Keg</th>
+              </tr>
+            </thead>
+            <tbody id="rekapTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav id="bottomNav" class="hidden bg-white border-t border-slate-200 px-2 pt-1.5 pb-safe flex items-center justify-around shrink-0 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+    <button onclick="switchTab('absensi')" id="nav-absensi" class="nav-btn active flex-1 flex flex-col items-center py-1 text-slate-400">
+      <i class="fa-solid fa-fingerprint text-lg"></i>
+      <span class="text-[10px] font-bold mt-0.5">Absensi</span>
+      <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
+    </button>
+    <button onclick="switchTab('patroli')" id="nav-patroli" class="nav-btn flex-1 flex flex-col items-center py-1 text-slate-400">
+      <i class="fa-solid fa-qrcode text-lg"></i>
+      <span class="text-[10px] font-bold mt-0.5">Patroli</span>
+      <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
+    </button>
+    <button onclick="switchTab('laporan')" id="nav-laporan" class="nav-btn flex-1 flex flex-col items-center py-1 text-slate-400">
+      <i class="fa-solid fa-file-shield text-lg"></i>
+      <span class="text-[10px] font-bold mt-0.5">Laporan</span>
+      <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
+    </button>
+    <button onclick="switchTab('monitor')" id="nav-monitor" class="nav-btn flex-1 flex flex-col items-center py-1 text-slate-400">
+      <i class="fa-solid fa-chart-line text-lg"></i>
+      <span class="text-[10px] font-bold mt-0.5">Monitor</span>
+      <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
+    </button>
+    <button onclick="switchTab('admin')" id="nav-admin" class="nav-btn hidden flex-1 flex flex-col items-center py-1 text-slate-400">
+      <i class="fa-solid fa-toolbox text-lg"></i>
+      <span class="text-[10px] font-bold mt-0.5">Admin</span>
+      <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
+    </button>
+  </nav>
+</div>
+
+<!-- ================================================================== -->
+<!-- MODAL: LOGIN PERSONEL + PIN                                        -->
+<!-- ================================================================== -->
+<div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 flex flex-col max-h-[85vh]">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+      <div>
+        <h3 class="text-sm font-black text-zinc-900">Login Personel Guarde 515</h3>
+        <p class="text-[10px] text-slate-500">Pilih nama Anda lalu masukkan PIN</p>
+      </div>
+      <button onclick="closeLoginModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- STEP 1: SEARCH & PICK USER -->
+    <div id="loginStepPick" class="flex flex-col flex-1 overflow-hidden">
+      <div class="relative mb-3">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+        <input type="text" id="loginSearchInput" oninput="renderLoginUserList(this.value)" placeholder="Cari nama, ID, regu, atau site..." class="input-box pl-9" />
+      </div>
+      <div id="loginUserList" class="overflow-y-auto space-y-2 pr-1 flex-1"></div>
+    </div>
+
+    <!-- STEP 2: ENTER PIN -->
+    <div id="loginStepPin" class="hidden text-center space-y-4 py-2">
+      <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <div>
+        <h4 id="pinUserName" class="text-sm font-black text-zinc-900"></h4>
+        <p id="pinUserMeta" class="text-[11px] text-slate-500 mt-0.5"></p>
+      </div>
+      <input type="password" id="pinInput" placeholder="Masukkan PIN Keamanan" onkeydown="if(event.key==='Enter') verifyLoginPin()" class="input-box text-center text-base font-black tracking-[0.25em]" />
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="backToPickUser()" class="bg-slate-100 text-slate-600 font-bold text-xs py-3 rounded-xl">Kembali</button>
+        <button onclick="verifyLoginPin()" class="bg-red-600 text-white font-black text-xs py-3 rounded-xl shadow">Verifikasi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- MODAL: LIVE CAMERA + WATERMARK ENGINE                              -->
+<!-- ================================================================== -->
+<div id="cameraModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+  <div class="px-4 py-3 bg-zinc-950/90 text-white flex items-center justify-between border-b border-zinc-800">
+    <div>
+      <p id="cameraTitle" class="text-xs font-black tracking-wide uppercase text-amber-400">LIVE CAMERA</p>
+      <p id="cameraSub" class="text-[10px] text-zinc-400 font-mono">Watermark GPS &amp; Waktu Aktif</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btnFlipCamera" onclick="flipLiveCamera()" class="bg-zinc-800 text-white px-2.5 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-camera-rotate"></i></button>
+      <button onclick="closeCameraModal()" class="bg-red-600 text-white w-8 h-8 rounded-full flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <div class="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
+    <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+    <div class="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm text-white p-2.5 rounded-xl text-[10px] font-mono border border-white/10">
+      <div id="camLiveOverlayLine1" class="font-bold text-amber-400">GUARDE 515 LIVE VERIFICATION</div>
+      <div id="camLiveOverlayLine2">-</div>
+    </div>
+  </div>
+  <div class="p-5 bg-zinc-950 flex items-center justify-center border-t border-zinc-800 pb-safe">
+    <button onclick="captureLivePhoto()" class="w-16 h-16 rounded-full bg-white border-4 border-red-600 shadow-lg active:scale-90 transition flex items-center justify-center">
+      <span class="w-12 h-12 rounded-full bg-red-600"></span>
+    </button>
+  </div>
+  <canvas id="cameraCanvas" class="hidden"></canvas>
+</div>
+
+<!-- ================================================================== -->
+<!-- MODAL: LIVE BARCODE & QR SCANNER                                   -->
+<!-- ================================================================== -->
+<div id="scannerModal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col p-4">
+  <div class="flex items-center justify-between text-white mb-3">
+    <div>
+      <h3 class="text-sm font-black text-amber-400 uppercase">Scan Barcode / QR Titik</h3>
+      <p class="text-[10px] text-zinc-400">Arahkan kamera ke stiker Barcode atau QR Code titik patroli</p>
+    </div>
+    <button onclick="closeBarcodeScanner()" class="w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="flex-1 flex flex-col items-center justify-center">
+    <div id="qrReader" class="w-full max-w-sm rounded-2xl overflow-hidden border-2 border-red-600 bg-zinc-900"></div>
+    <p class="text-[11px] text-zinc-400 mt-4 text-center">Mendukung Barcode 1D (Code 128 / Code 39 / EAN) &amp; QR Code 2D</p>
+  </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- MODAL: TAMBAH / EDIT PERSONEL (ADMIN / KORLAP)                     -->
+<!-- ================================================================== -->
+<div id="personelModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center border-b pb-2">
+      <h3 id="persModalTitle" class="text-sm font-black text-zinc-900">Tambah Personel</h3>
+      <button onclick="closePersonelModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <input type="hidden" id="persMode" value="add" />
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">ID Personel</label>
+        <input type="text" id="persId" placeholder="G515-SEC-03" class="input-box uppercase font-mono" />
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">PIN Login</label>
+        <input type="text" id="persPin" value="1234" class="input-box font-mono" />
+      </div>
+    </div>
+    <div>
+      <label class="text-[10px] font-bold text-slate-600">Nama Lengkap</label>
+      <input type="text" id="persNama" placeholder="Nama Personel" class="input-box" />
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">Jabatan / Role</label>
+        <select id="persJabatan" class="input-box font-semibold">
+          <option value="Anggota">Anggota</option>
+          <option value="Danru">Danru</option>
+          <option value="Korlap">Korlap</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">Regu</label>
+        <select id="persRegu" class="input-box font-semibold">
+          <option value="Regu A">Regu A</option>
+          <option value="Regu B">Regu B</option>
+          <option value="Regu C">Regu C</option>
+          <option value="ALL">ALL</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="text-[10px] font-bold text-slate-600">Site Penempatan</label>
+      <select id="persSite" class="input-box font-semibold"></select>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">No. HP / WA</label>
+        <input type="text" id="persHp" placeholder="0812..." class="input-box" />
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-slate-600">Email</label>
+        <input type="email" id="persEmail" placeholder="-" class="input-box" />
+      </div>
+    </div>
+    <button onclick="savePersonel()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black text-xs py-3 rounded-xl shadow">SIMPAN DATA PERSONEL</button>
+  </div>
+</div>
+
+<!-- LOADING & TOAST -->
+<div id="loadingOverlay" class="hidden fixed inset-0 z-[60] bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center text-white">
+  <div class="w-12 h-12 border-4 border-red-600 border-t-amber-400 rounded-full animate-spin"></div>
+  <p id="loadingText" class="text-xs font-bold mt-3 tracking-wide">Memproses data...</p>
+</div>
+<div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92%] max-w-sm space-y-2 pointer-events-none"></div>
+
+<!-- PRINT AREA (DAILY PDF REPORT & BARCODE STICKERS) -->
+<div id="printArea"></div>
+
+<script>
+// ============================================================================
+// KONFIGURASI UTAMA GUARDE 515 PWA
+// ============================================================================
+const API_URL = "https://script.google.com/macros/s/AKfycbyyuvb6SUd4JyvS_t9r49aqQ8s6LQTV7zM2Mr4rSNjYxi1Ad4AO4pBz-mY1Pxujf7OJhQ/exec";
+const FALLBACK_LOGO = "data:image/png;base64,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";
+
+const STATE = {
+  sites: [],
+  personel: [],
+  titikPatroli: [],
+  user: null,
+  userPin: null,
+  selectedLoginUser: null,
+  gps: { lat: null, lng: null, acc: null },
+  dashboard: { absensi: [], patroli: [], kegiatan: [], izinPending: [], summary: {}, myStatus: null },
+  mutasiLogs: [],
+  currentMonitorFeed: 'absensi',
+  scannedTitik: null,
+  patroliKondisi: 'Aman',
+  photos: { patroli: null, keg1: null, keg2: null, mutasi: null, izin: null },
+  pendingAbsenType: null,
+  cameraTarget: null,
+  cameraFacing: 'user',
+  cameraLabel: 'LIVE',
+  cameraStream: null,
+  html5Qr: null,
+  deferredInstallPrompt: null
+};
+
+// ============================================================================
+// STARTUP & PWA REGISTRATION
+// ============================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  setupLogoFallbacks();
+  startLiveClock();
+  setDefaultDates();
+  registerServiceWorker();
+  startGPSWatcher();
+  initAppData();
+});
+
+function setupLogoFallbacks() {
+  ['headerLogo', 'guestLogo'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.onerror = () => { el.onerror = null; el.src = FALLBACK_LOGO; };
+  });
+}
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    STATE.deferredInstallPrompt = e;
+    document.getElementById('btnInstallPwa').classList.remove('hidden');
+  });
+}
+
+async function installPwa() {
+  if (!STATE.deferredInstallPrompt) return;
+  STATE.deferredInstallPrompt.prompt();
+  await STATE.deferredInstallPrompt.userChoice;
+  STATE.deferredInstallPrompt = null;
+  document.getElementById('btnInstallPwa').classList.add('hidden');
+}
+
+function setDefaultDates() {
+  const today = getLocalDateStr();
+  document.getElementById('monDateFilter').value = today;
+  document.getElementById('izinMulai').value = today;
+  document.getElementById('izinSelesai').value = today;
+  const h = new Date().getHours();
+  document.getElementById('absenShiftSelect').value = (h >= 5 && h < 17) ? "Shift Pagi (07:00-19:00)" : "Shift Malam (19:00-07:00)";
+}
+
+function getLocalDateStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function startLiveClock() {
+  const tick = () => {
+    const now = new Date();
+    const tStr = now.toLocaleTimeString('id-ID', { hour12: false });
+    const dStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const clk = document.getElementById('liveClockText');
+    const dt = document.getElementById('liveDateText');
+    if (clk) clk.textContent = tStr;
+    if (dt) dt.textContent = dStr;
+    const camLine2 = document.getElementById('camLiveOverlayLine2');
+    if (camLine2 && !document.getElementById('cameraModal').classList.contains('hidden')) {
+      const gpsTxt = STATE.gps.lat ? `${STATE.gps.lat.toFixed(6)}, ${STATE.gps.lng.toFixed(6)}` : 'GPS Searching...';
+      camLine2.textContent = `${tStr} WIB • ${gpsTxt}`;
+    }
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ============================================================================
+// API COMMUNICATION (CORS-SAFE GOOGLE APPS SCRIPT)
+// ============================================================================
+async function apiGet(params) {
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(`${API_URL}?${qs}`, { method: 'GET', cache: 'no-store' });
+  if (!res.ok) throw new Error('Gagal terhubung ke server');
+  return await res.json();
+}
+
+async function apiPost(payload) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error('Gagal mengirim data ke server');
+  return await res.json();
+}
+
+async function initAppData() {
+  // Restore cached master data first for instant UX
+  try {
+    const cached = JSON.parse(localStorage.getItem('G515_INIT_CACHE') || 'null');
+    if (cached && cached.sites) applyInitData(cached);
+  } catch (e) {}
+
+  try {
+    const data = await apiGet({ action: 'init' });
+    if (data.status === 'success') {
+      localStorage.setItem('G515_INIT_CACHE', JSON.stringify(data));
+      applyInitData(data);
+      document.getElementById('syncStatusText').textContent = `Tersinkronisasi • ${data.sites.length} Site • ${data.personel.length} Personel`;
+    }
+  } catch (err) {
+    document.getElementById('syncStatusText').textContent = 'Mode cache lokal (cek koneksi internet)';
+    showToast('Gagal sinkronisasi awal ke server. Cek koneksi internet.', 'error');
+  }
+
+  // Restore saved session
+  try {
+    const saved = JSON.parse(localStorage.getItem('G515_SESSION') || 'null');
+    if (saved && saved.user) {
+      STATE.user = saved.user;
+      STATE.userPin = saved.pin || '';
+      onUserLoggedIn();
+    }
+  } catch (e) {}
+}
+
+function applyInitData(data) {
+  STATE.sites = data.sites || [];
+  STATE.personel = data.personel || [];
+  STATE.titikPatroli = data.titikPatroli || [];
+  populateSiteDropdowns();
+  populatePersonelDropdowns();
+  renderPatroliCheckpoints();
+  renderBarcodePreviewList();
+  renderAdminPersonelList();
+}
+
+function populateSiteDropdowns() {
+  const siteOpts = STATE.sites.map(s => `<option value="${esc(s.Nama_Site)}">${esc(s.Nama_Site)}</option>`).join('');
+  const allPlusOpts = `<option value="ALL SITE">ALL SITE (Semua Lokasi)</option>` + siteOpts;
+
+  ['absenSiteSelect', 'kegSite', 'mutSite', 'newTitikSite'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = siteOpts;
+  });
+  ['patroliSiteFilter', 'monSiteFilter', 'barcodeSiteFilter', 'rekapSiteFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = allPlusOpts;
+  });
+  const persSite = document.getElementById('persSite');
+  if (persSite) persSite.innerHTML = allPlusOpts;
+
+  if (STATE.user) applyUserSiteDefaults();
+}
+
+function populatePersonelDropdowns() {
+  const opts = `<option value="-">-- Pilih Personel --</option>` +
+    STATE.personel.map(p => `<option value="${esc(p.Nama_Lengkap)}">${esc(p.Nama_Lengkap)} (${esc(p.Jabatan)} - ${esc(p.Regu)})</option>`).join('');
+  ['mutPenerima', 'izinPengganti'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+}
+
+// ============================================================================
+// LOGIN & ROLE MANAGEMENT
+// ============================================================================
+function openLoginModal() {
+  document.getElementById('loginModal').classList.remove('hidden');
+  document.getElementById('loginStepPick').classList.remove('hidden');
+  document.getElementById('loginStepPin').classList.add('hidden');
+  document.getElementById('loginSearchInput').value = '';
+  renderLoginUserList('');
+}
+
+function closeLoginModal() {
+  document.getElementById('loginModal').classList.add('hidden');
+}
+
+function renderLoginUserList(keyword) {
+  const kw = (keyword || '').toLowerCase();
+  const list = STATE.personel.filter(p =>
+    String(p.Nama_Lengkap).toLowerCase().includes(kw) ||
+    String(p.ID_Personel).toLowerCase().includes(kw) ||
+    String(p.Jabatan).toLowerCase().includes(kw) ||
+    String(p.Regu).toLowerCase().includes(kw) ||
+    String(p.Site_Penempatan).toLowerCase().includes(kw)
+  );
+  const el = document.getElementById('loginUserList');
+  if (!list.length) {
+    el.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Personel tidak ditemukan.</p>`;
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <button onclick="selectLoginUser('${esc(p.ID_Personel)}')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-red-500 hover:bg-red-50/40 transition flex items-center justify-between">
+      <div class="min-w-0 pr-2">
+        <p class="text-xs font-black text-slate-900 truncate">${esc(p.Nama_Lengkap)}</p>
+        <p class="text-[10px] text-slate-500 truncate">${esc(p.ID_Personel)} • ${esc(p.Site_Penempatan)}</p>
+      </div>
+      <div class="text-right shrink-0">
+        <span class="block text-[9px] font-extrabold px-2 py-0.5 rounded bg-zinc-900 text-amber-400 uppercase">${esc(p.Jabatan)}</span>
+        <span class="block text-[9px] text-slate-400 mt-0.5">${esc(p.Regu)}</span>
+      </div>
+    </button>
+  `).join('');
+}
+
+function selectLoginUser(id) {
+  const u = STATE.personel.find(p => p.ID_Personel === id);
+  if (!u) return;
+  STATE.selectedLoginUser = u;
+  document.getElementById('loginStepPick').classList.add('hidden');
+  document.getElementById('loginStepPin').classList.remove('hidden');
+  document.getElementById('pinUserName').textContent = u.Nama_Lengkap;
+  document.getElementById('pinUserMeta').textContent = `${u.ID_Personel} • ${u.Jabatan} (${u.Regu})`;
+  const pinEl = document.getElementById('pinInput');
+  pinEl.value = '';
+  setTimeout(() => pinEl.focus(), 100);
+}
+
+function backToPickUser() {
+  document.getElementById('loginStepPin').classList.add('hidden');
+  document.getElementById('loginStepPick').classList.remove('hidden');
+}
+
+async function verifyLoginPin() {
+  const pin = document.getElementById('pinInput').value.trim();
+  if (!pin) return showToast('Masukkan PIN terlebih dahulu.', 'error');
+  showLoading('Memverifikasi PIN...');
+  try {
+    const res = await apiGet({ action: 'login', id: STATE.selectedLoginUser.ID_Personel, pin });
+    hideLoading();
+    if (res.status === 'success') {
+      STATE.user = res.user;
+      STATE.userPin = pin;
+      localStorage.setItem('G515_SESSION', JSON.stringify({ user: res.user, pin }));
+      closeLoginModal();
+      onUserLoggedIn();
+      showToast(`Selamat bertugas, ${res.user.Nama_Lengkap}!`, 'success');
+    } else {
+      showToast(res.message || 'PIN salah!', 'error');
+    }
+  } catch (err) {
+    hideLoading();
+    showToast('Gagal verifikasi login: ' + err.message, 'error');
+  }
+}
+
+function onUserLoggedIn() {
+  const u = STATE.user;
+  document.getElementById('guestCard').classList.add('hidden');
+  document.getElementById('bottomNav').classList.remove('hidden');
+  document.getElementById('userBanner').classList.remove('hidden');
+
+  document.getElementById('headerUserShort').textContent = u.Nama_Lengkap.split(' ')[0];
+  document.getElementById('headerOnlineDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+  document.getElementById('bannerRole').textContent = u.Jabatan;
+  document.getElementById('bannerRegu').textContent = u.Regu;
+  document.getElementById('bannerName').textContent = u.Nama_Lengkap;
+  document.getElementById('bannerSite').textContent = u.Site_Penempatan;
+
+  // Role-based Admin tab visibility
+  const roleUp = String(u.Jabatan).toUpperCase();
+  const isAdminOrKorlap = (roleUp === 'ADMIN' || roleUp === 'KORLAP');
+  document.getElementById('nav-admin').classList.toggle('hidden', !isAdminOrKorlap);
+
+  applyUserSiteDefaults();
+  switchTab('absensi');
+  loadDashboard();
+}
+
+function applyUserSiteDefaults() {
+  if (!STATE.user) return;
+  const u = STATE.user;
+  const roleUp = String(u.Jabatan).toUpperCase();
+  const isAllSite = (roleUp === 'ADMIN' || roleUp === 'KORLAP' || u.Site_Penempatan === 'ALL SITE');
+  const defaultSite = isAllSite ? (STATE.sites[0]?.Nama_Site || '') : u.Site_Penempatan;
+
+  ['absenSiteSelect', 'kegSite', 'mutSite'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && defaultSite) el.value = defaultSite;
+  });
+
+  ['patroliSiteFilter', 'monSiteFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = isAllSite ? 'ALL SITE' : u.Site_Penempatan;
+    el.disabled = !isAllSite;
+  });
+
+  if (u.Regu && u.Regu !== 'ALL') {
+    document.getElementById('mutReguLama').value = u.Regu;
+  }
+  updateGpsDistanceUI();
+  renderPatroliCheckpoints();
+}
+
+function logoutUser() {
+  if (!confirm('Keluar dari akun saat ini?')) return;
+  localStorage.removeItem('G515_SESSION');
+  STATE.user = null;
+  STATE.userPin = null;
+  document.getElementById('guestCard').classList.remove('hidden');
+  document.getElementById('bottomNav').classList.add('hidden');
+  document.getElementById('userBanner').classList.add('hidden');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById('headerUserShort').textContent = 'Login Akun';
+  document.getElementById('headerOnlineDot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+}
+
+// ============================================================================
+// NAVIGATION
+// ============================================================================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+  const target = document.getElementById(`tab-${tab}`);
+  if (target) target.classList.remove('hidden');
+
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+  const navBtn = document.getElementById(`nav-${tab}`);
+  if (navBtn) navBtn.classList.add('active');
+
+  if (tab === 'patroli') renderPatroliCheckpoints();
+  if (tab === 'monitor') loadDashboard();
+  if (tab === 'admin') { renderBarcodePreviewList(); renderAdminPersonelList(); }
+}
+
+function switchLaporanSub(sub) {
+  document.querySelectorAll('.laporan-sub-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById(`subPanel-${sub}`).classList.remove('hidden');
+  document.querySelectorAll('.laporan-sub-btn').forEach(b => {
+    b.className = 'laporan-sub-btn text-zinc-400 text-[11px] font-bold py-2 rounded-xl transition';
+  });
+  document.getElementById(`subBtn-${sub}`).className = 'laporan-sub-btn bg-red-600 text-white text-[11px] font-extrabold py-2 rounded-xl transition';
+}
+
+function switchAdminSub(sub) {
+  document.querySelectorAll('.adm-sub-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById(`admPanel-${sub}`).classList.remove('hidden');
+  document.querySelectorAll('.adm-sub-btn').forEach(b => {
+    b.className = 'adm-sub-btn text-zinc-400 text-[10px] font-bold py-2 rounded-xl';
+  });
+  document.getElementById(`admSubBtn-${sub}`).className = 'adm-sub-btn bg-red-600 text-white text-[10px] font-extrabold py-2 rounded-xl';
+  if (sub === 'barcode') renderBarcodePreviewList();
+  if (sub === 'personel') renderAdminPersonelList();
+  if (sub === 'rekap') loadRekapTable();
+}
+
+// ============================================================================
+// GPS GEOFENCING ENGINE
+// ============================================================================
+function startGPSWatcher() {
+  if (!navigator.geolocation) {
+    document.getElementById('gpsCoordText').textContent = 'Browser tidak mendukung GPS';
+    return;
+  }
+  navigator.geolocation.watchPosition(
+    (pos) => {
+      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+      updateGpsDistanceUI();
+    },
+    (err) => {
+      document.getElementById('gpsCoordText').textContent = 'Izin GPS belum aktif / sinyal lemah';
+      const pill = document.getElementById('gpsStatusPill');
+      pill.className = 'px-3 py-2 rounded-xl text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 flex items-center justify-between';
+      pill.firstElementChild.textContent = 'Aktifkan GPS & izinkan lokasi browser!';
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+  );
+}
+
+function refreshGPS() {
+  showToast('Memperbarui sinyal GPS...', 'info');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+      updateGpsDistanceUI();
+      showToast('Koordinat GPS diperbarui.', 'success');
+    },
+    () => showToast('Gagal mengambil GPS. Pastikan lokasi HP aktif.', 'error'),
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+}
+
+function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function getSiteObj(siteName) {
+  return STATE.sites.find(s => String(s.Nama_Site).toUpperCase() === String(siteName).toUpperCase());
+}
+
+function updateGpsDistanceUI() {
+  const coordEl = document.getElementById('gpsCoordText');
+  const pill = document.getElementById('gpsStatusPill');
+  const distBadge = document.getElementById('gpsDistanceBadge');
+  const iconWrap = document.getElementById('gpsIconWrap');
+
+  if (!STATE.gps.lat) return;
+  coordEl.textContent = `${STATE.gps.lat.toFixed(6)}, ${STATE.gps.lng.toFixed(6)} (±${STATE.gps.acc}m)`;
+
+  const siteName = document.getElementById('absenSiteSelect').value;
+  const site = getSiteObj(siteName);
+  if (!site) return;
+
+  const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
+  const maxR = parseFloat(site.Radius_Meter) || 1000;
+  distBadge.textContent = `${dist} m`;
+
+  if (dist <= maxR) {
+    iconWrap.className = 'w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center';
+    pill.className = 'px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-between';
+    pill.firstElementChild.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Dalam Radius ${esc(site.Kode_Site)} (Max ${maxR}m)`;
+  } else {
+    iconWrap.className = 'w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center';
+    pill.className = 'px-3 py-2 rounded-xl text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 flex items-center justify-between';
+    pill.firstElementChild.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>Di Luar Radius (Max ${maxR}m)`;
+  }
+}
+
+function toggleDinasLuarUI() {
+  const checked = document.getElementById('absenDinasLuar').checked;
+  document.getElementById('absenKeterangan').classList.toggle('hidden', !checked);
+}
+
+// ============================================================================
+// LIVE CAMERA + WATERMARK ENGINE
+// ============================================================================
+async function openCameraFor(target, facing, label) {
+  STATE.cameraTarget = target;
+  STATE.cameraFacing = facing || 'environment';
+  STATE.cameraLabel = label || 'LIVE VERIFICATION';
+
+  document.getElementById('cameraTitle').textContent = `LIVE CAMERA • ${STATE.cameraLabel}`;
+  document.getElementById('btnFlipCamera').classList.toggle('hidden', target === 'absensi');
+  document.getElementById('cameraModal').classList.remove('hidden');
+  await startCameraStream();
+}
+
+async function startCameraStream() {
+  stopCameraStream();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: STATE.cameraFacing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false
+    });
+    STATE.cameraStream = stream;
+    const video = document.getElementById('cameraVideo');
+    video.srcObject = stream;
+    await video.play();
+  } catch (err) {
+    closeCameraModal();
+    showToast('Kamera tidak dapat diakses. Izinkan akses kamera di browser HP.', 'error');
+  }
+}
+
+function stopCameraStream() {
+  if (STATE.cameraStream) {
+    STATE.cameraStream.getTracks().forEach(t => t.stop());
+    STATE.cameraStream = null;
+  }
+}
+
+async function flipLiveCamera() {
+  STATE.cameraFacing = STATE.cameraFacing === 'environment' ? 'user' : 'environment';
+  await startCameraStream();
+}
+
+function closeCameraModal() {
+  stopCameraStream();
+  document.getElementById('cameraModal').classList.add('hidden');
+}
+
+function captureLivePhoto() {
+  const video = document.getElementById('cameraVideo');
+  const canvas = document.getElementById('cameraCanvas');
+  if (!video.videoWidth) return showToast('Kamera belum siap.', 'error');
+
+  const maxW = 900;
+  const scale = Math.min(1, maxW / video.videoWidth);
+  const w = Math.round(video.videoWidth * scale);
+  const h = Math.round(video.videoHeight * scale);
+  canvas.width = w;
+  canvas.height = h;
+
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, w, h);
+
+  // Burn Tactical Watermark Bar at Bottom
+  const barH = Math.max(82, Math.round(h * 0.14));
+  ctx.fillStyle = 'rgba(9, 9, 11, 0.78)';
+  ctx.fillRect(0, h - barH, w, barH);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, h - barH, w, 4);
+
+  const nowStr = new Date().toLocaleString('id-ID', { hour12: false }) + ' WIB';
+  const u = STATE.user || { Nama_Lengkap: '-', ID_Personel: '-', Regu: '-', Site_Penempatan: '-' };
+  const activeSite = document.getElementById('absenSiteSelect').value || u.Site_Penempatan;
+  const gpsStr = STATE.gps.lat ? `${STATE.gps.lat.toFixed(6)}, ${STATE.gps.lng.toFixed(6)}` : 'GPS N/A';
+
+  const padX = 16;
+  const f1 = Math.max(15, Math.round(w * 0.022));
+  const f2 = Math.max(13, Math.round(w * 0.018));
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = `900 ${f1}px Inter, sans-serif`;
+  ctx.fillText(`GUARDE 515 • ${STATE.cameraLabel}`, padX, h - barH + f1 + 10);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 ${f2}px Inter, sans-serif`;
+  ctx.fillText(`${u.Nama_Lengkap} (${u.ID_Personel}) • ${u.Regu} • ${activeSite}`, padX, h - barH + f1 + f2 + 18);
+
+  ctx.fillStyle = '#d4d4d8';
+  ctx.font = `600 ${f2}px monospace`;
+  ctx.fillText(`${nowStr} • GPS: ${gpsStr}`, padX, h - barH + f1 + (f2 * 2) + 26);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+  closeCameraModal();
+
+  if (STATE.cameraTarget === 'absensi') {
+    executeAbsensiPost(STATE.pendingAbsenType, dataUrl);
+  } else {
+    setCapturedPhoto(STATE.cameraTarget, dataUrl);
+  }
+}
+
+function setCapturedPhoto(key, dataUrl) {
+  STATE.photos[key] = dataUrl;
+  const wrap = document.getElementById(`${key}PhotoPreviewWrap`);
+  const img = document.getElementById(`${key}PhotoPreview`);
+  if (wrap && img) {
+    img.src = dataUrl;
+    wrap.classList.remove('hidden');
+  }
+}
+
+function clearCapturedPhoto(key) {
+  STATE.photos[key] = null;
+  const wrap = document.getElementById(`${key}PhotoPreviewWrap`);
+  if (wrap) wrap.classList.add('hidden');
+}
+
+// ============================================================================
+// ABSENSI FLOW
+// ============================================================================
+function startAbsenFlow(tipe) {
+  if (!STATE.user) return openLoginModal();
+  const dinasLuar = document.getElementById('absenDinasLuar').checked;
+  const ket = document.getElementById('absenKeterangan').value.trim();
+
+  if (dinasLuar && !ket) {
+    return showToast('Isi keterangan tugas untuk mode Dinas Luar.', 'error');
+  }
+  if (!STATE.gps.lat) {
+    return showToast('Koordinat GPS belum terdeteksi. Aktifkan lokasi & klik Refresh GPS.', 'error');
+  }
+
+  const siteName = document.getElementById('absenSiteSelect').value;
+  const site = getSiteObj(siteName);
+  if (site && !dinasLuar) {
+    const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
+    const maxR = parseFloat(site.Radius_Meter) || 1000;
+    if (dist > maxR) {
+      return showToast(`Posisi Anda ${dist}m dari ${siteName} (max ${maxR}m). Aktifkan Dinas Luar jika sedang BKO.`, 'error');
+    }
+  }
+
+  STATE.pendingAbsenType = tipe;
+  openCameraFor('absensi', 'user', tipe === 'IN' ? 'ABSEN MASUK' : 'ABSEN PULANG');
+}
+
+async function executeAbsensiPost(tipe, fotoBase64) {
+  showLoading(tipe === 'IN' ? 'Mengirim Absen Masuk...' : 'Mengirim Absen Pulang...');
+  try {
+    const u = STATE.user;
+    const payload = {
+      action: 'absensi',
+      tipe,
+      site: document.getElementById('absenSiteSelect').value,
+      lat: STATE.gps.lat,
+      lng: STATE.gps.lng,
+      dinasLuar: document.getElementById('absenDinasLuar').checked,
+      keterangan: document.getElementById('absenKeterangan').value.trim(),
+      id_personel: u.ID_Personel,
+      nama: u.Nama_Lengkap,
+      jabatan: u.Jabatan,
+      regu: u.Regu,
+      shift: document.getElementById('absenShiftSelect').value,
+      kategori: document.getElementById('absenKategoriSelect').value,
+      fotoBase64
+    };
+    const res = await apiPost(payload);
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      loadDashboard();
+    } else {
+      showToast(res.message || 'Absensi gagal.', 'error');
+    }
+  } catch (err) {
+    hideLoading();
+    showToast('Error kirim absensi: ' + err.message, 'error');
+  }
+}
+
+// ============================================================================
+// PATROLI (SCAN BARCODE/QR + GPS + FOTO LIVE)
+// ============================================================================
+function openBarcodeScanner() {
+  if (!STATE.user) return openLoginModal();
+  document.getElementById('scannerModal').classList.remove('hidden');
+
+  if (typeof Html5Qrcode === 'undefined') {
+    showToast('Library scanner belum siap, gunakan input manual.', 'error');
+    return;
+  }
+  STATE.html5Qr = new Html5Qrcode('qrReader');
+  STATE.html5Qr.start(
+    { facingMode: 'environment' },
+    {
+      fps: 12,
+      qrbox: { width: 250, height: 180 },
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8
+      ]
+    },
+    (decodedText) => {
+      if (navigator.vibrate) navigator.vibrate(120);
+      closeBarcodeScanner();
+      processScannedBarcode(decodedText);
+    },
+    () => {}
+  ).catch(() => {
+    closeBarcodeScanner();
+    showToast('Kamera scanner gagal dibuka. Izinkan kamera atau pakai input manual.', 'error');
+  });
+}
+
+function closeBarcodeScanner() {
+  document.getElementById('scannerModal').classList.add('hidden');
+  if (STATE.html5Qr) {
+    STATE.html5Qr.stop().then(() => STATE.html5Qr.clear()).catch(() => {});
+    STATE.html5Qr = null;
+  }
+}
+
+function toggleManualBarcode() {
+  document.getElementById('manualBarcodeBox').classList.toggle('hidden');
+}
+
+function processScannedBarcode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return showToast('Kode barcode kosong.', 'error');
+
+  const titik = STATE.titikPatroli.find(t => String(t.Kode_Barcode).trim().toUpperCase() === code);
+  if (!titik) {
+    return showToast(`Barcode '${code}' tidak terdaftar di Master Titik Patroli.`, 'error');
+  }
+
+  // Validate GPS against checkpoint site
+  const site = getSiteObj(titik.Nama_Site);
+  if (site && STATE.gps.lat) {
+    const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
+    const maxR = parseFloat(site.Radius_Meter) || 1000;
+    if (dist > maxR) {
+      return showToast(`GPS Anda di luar area ${titik.Nama_Site} (${dist}m). Patroli ditolak!`, 'error');
+    }
+  } else if (!STATE.gps.lat) {
+    return showToast('Sinyal GPS belum terdeteksi. Aktifkan GPS HP Anda.', 'error');
+  }
+
+  STATE.scannedTitik = titik;
+  STATE.photos.patroli = null;
+  clearCapturedPhoto('patroli');
+  setPatroliKondisi('Aman');
+  document.getElementById('patroliCatatan').value = '';
+  document.getElementById('patroliScannedCode').textContent = titik.Kode_Barcode;
+  document.getElementById('patroliScannedName').textContent = `${titik.Urutan}. ${titik.Nama_Titik}`;
+  document.getElementById('patroliScannedMeta').textContent = `${titik.Nama_Site} • ${titik.Lantai_Area}`;
+  document.getElementById('patroliFormCard').classList.remove('hidden');
+  document.getElementById('manualBarcodeBox').classList.add('hidden');
+  document.getElementById('patroliFormCard').scrollIntoView({ behavior: 'smooth' });
+  showToast(`Titik valid: ${titik.Nama_Titik}`, 'success');
+}
+
+function cancelPatroliForm() {
+  STATE.scannedTitik = null;
+  clearCapturedPhoto('patroli');
+  document.getElementById('patroliFormCard').classList.add('hidden');
+}
+
+function setPatroliKondisi(val) {
+  STATE.patroliKondisi = val;
+  const btnA = document.getElementById('btnKondisiAman');
+  const btnT = document.getElementById('btnKondisiTemuan');
+  if (val === 'Aman') {
+    btnA.className = 'py-2.5 rounded-xl text-xs font-extrabold border-2 border-emerald-600 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5';
+    btnT.className = 'py-2.5 rounded-xl text-xs font-extrabold border-2 border-slate-200 bg-white text-slate-500 flex items-center justify-center gap-1.5';
+  } else {
+    btnT.className = 'py-2.5 rounded-xl text-xs font-extrabold border-2 border-red-600 bg-red-50 text-red-700 flex items-center justify-center gap-1.5';
+    btnA.className = 'py-2.5 rounded-xl text-xs font-extrabold border-2 border-slate-200 bg-white text-slate-500 flex items-center justify-center gap-1.5';
+  }
+}
+
+async function submitPatroli() {
+  if (!STATE.scannedTitik) return;
+  const t = STATE.scannedTitik;
+  const catatan = document.getElementById('patroliCatatan').value.trim();
+
+  if (STATE.patroliKondisi === 'Ada Temuan' && !catatan) {
+    return showToast('Wajib isi catatan detail jika Ada Temuan!', 'error');
+  }
+  if (String(t.Wajib_Foto).toUpperCase() === 'YA' && !STATE.photos.patroli) {
+    return showToast('Titik ini wajib melampirkan Foto Live!', 'error');
+  }
+
+  showLoading('Mengirim log patroli...');
+  try {
+    const u = STATE.user;
+    const res = await apiPost({
+      action: 'patroli',
+      kode_barcode: t.Kode_Barcode,
+      lat: STATE.gps.lat,
+      lng: STATE.gps.lng,
+      shift: document.getElementById('absenShiftSelect').value,
+      regu: u.Regu,
+      id_personel: u.ID_Personel,
+      nama: u.Nama_Lengkap,
+      status_kondisi: STATE.patroliKondisi,
+      catatan: catatan || 'Situasi aman terkendali',
+      fotoBase64: STATE.photos.patroli
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      cancelPatroliForm();
+      loadDashboard();
+    } else {
+      showToast(res.message || 'Gagal kirim patroli.', 'error');
+    }
+  } catch (err) {
+    hideLoading();
+    showToast('Error patroli: ' + err.message, 'error');
+  }
+}
+
+function renderPatroliCheckpoints() {
+  const siteFilter = document.getElementById('patroliSiteFilter').value || 'ALL SITE';
+  const list = STATE.titikPatroli.filter(t => siteFilter === 'ALL SITE' || t.Nama_Site === siteFilter)
+    .sort((a, b) => Number(a.Urutan) - Number(b.Urutan));
+
+  const scannedTodayMap = {};
+  (STATE.dashboard.patroli || []).forEach(p => {
+    const code = String(p.Kode_Barcode).toUpperCase();
+    if (!scannedTodayMap[code]) scannedTodayMap[code] = p;
+  });
+
+  let doneCount = 0;
+  const container = document.getElementById('patroliChecklistContainer');
+  if (!list.length) {
+    container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada titik patroli.</p>`;
+  } else {
+    container.innerHTML = list.map(t => {
+      const hit = scannedTodayMap[String(t.Kode_Barcode).toUpperCase()];
+      if (hit) doneCount++;
+      const badge = hit
+        ? (hit.Status_Kondisi === 'Ada Temuan'
+          ? `<span class="bg-red-100 text-red-700 text-[9px] font-black px-2 py-0.5 rounded-full">TEMUAN ${esc(hit.Jam)}</span>`
+          : `<span class="bg-emerald-100 text-emerald-700 text-[9px] font-black px-2 py-0.5 rounded-full">AMAN ${esc(hit.Jam)}</span>`)
+        : `<span class="bg-slate-100 text-slate-500 text-[9px] font-bold px-2 py-0.5 rounded-full">BELUM</span>`;
+      return `
+        <div class="p-3 rounded-xl border ${hit ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-md bg-zinc-900 text-amber-400 text-[10px] font-black flex items-center justify-center shrink-0">${esc(t.Urutan)}</span>
+              <p class="text-xs font-extrabold text-slate-800 truncate">${esc(t.Nama_Titik)}</p>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-0.5 truncate">${esc(t.Kode_Barcode)} • ${esc(t.Lantai_Area)}</p>
+          </div>
+          <div class="shrink-0">${badge}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const pct = list.length ? Math.round((doneCount / list.length) * 100) : 0;
+  document.getElementById('patroliProgressBadge').textContent = `${doneCount}/${list.length} Titik`;
+  document.getElementById('patroliProgressBar').style.width = `${pct}%`;
+}
+
+// ============================================================================
+// LAPORAN KEGIATAN, SERAH TERIMA MUTASI, & IZIN
+// ============================================================================
+async function submitKegiatan() {
+  const area = document.getElementById('kegArea').value.trim();
+  const judul = document.getElementById('kegJudul').value.trim();
+  const uraian = document.getElementById('kegUraian').value.trim();
+  if (!area || !judul || !uraian) return showToast('Lengkapi Area, Judul, dan Uraian kegiatan.', 'error');
+  if (!STATE.photos.keg1) return showToast('Foto 1 (Live Camera) wajib diambil.', 'error');
+
+  showLoading('Mengirim laporan kegiatan...');
+  try {
+    const u = STATE.user;
+    const res = await apiPost({
+      action: 'kegiatan',
+      site: document.getElementById('kegSite').value,
+      shift: document.getElementById('absenShiftSelect').value,
+      regu: u.Regu,
+      id_personel: u.ID_Personel,
+      nama: u.Nama_Lengkap,
+      kategori: document.getElementById('kegKategori').value,
+      area_lokasi: area,
+      judul,
+      uraian,
+      lat: STATE.gps.lat,
+      lng: STATE.gps.lng,
+      foto1Base64: STATE.photos.keg1,
+      foto2Base64: STATE.photos.keg2
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      document.getElementById('kegArea').value = '';
+      document.getElementById('kegJudul').value = '';
+      document.getElementById('kegUraian').value = '';
+      clearCapturedPhoto('keg1');
+      clearCapturedPhoto('keg2');
+      loadDashboard();
+    } else showToast(res.message, 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error kirim kegiatan: ' + err.message, 'error');
+  }
+}
+
+async function submitMutasi() {
+  const penerima = document.getElementById('mutPenerima').value;
+  if (!penerima || penerima === '-') return showToast('Pilih petugas penerima shift.', 'error');
+  const inv = Array.from(document.querySelectorAll('#mutInventarisGroup input:checked')).map(c => c.value).join(', ');
+
+  showLoading('Menyimpan buku mutasi...');
+  try {
+    const u = STATE.user;
+    const res = await apiPost({
+      action: 'mutasi',
+      site: document.getElementById('mutSite').value,
+      shift_lama: document.getElementById('mutShiftLama').value,
+      regu_lama: document.getElementById('mutReguLama').value,
+      petugas_serah: u.Nama_Lengkap,
+      shift_baru: document.getElementById('mutShiftBaru').value,
+      regu_baru: document.getElementById('mutReguBaru').value,
+      petugas_terima: penerima,
+      kondisi_pos: document.getElementById('mutKondisi').value,
+      checklist_inventaris: inv || 'Tidak ada checklist',
+      catatan: document.getElementById('mutCatatan').value.trim() || '-',
+      fotoBase64: STATE.photos.mutasi
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      document.getElementById('mutCatatan').value = '';
+      clearCapturedPhoto('mutasi');
+      loadDashboard();
+    } else showToast(res.message, 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error mutasi: ' + err.message, 'error');
+  }
+}
+
+function handleIzinFileUpload(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const scale = Math.min(1, 900 / img.width);
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      setCapturedPhoto('izin', c.toDataURL('image/jpeg', 0.78));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitIzin() {
+  const alasan = document.getElementById('izinAlasan').value.trim();
+  const mulai = document.getElementById('izinMulai').value;
+  const selesai = document.getElementById('izinSelesai').value;
+  if (!mulai || !selesai || !alasan) return showToast('Lengkapi tanggal dan alasan pengajuan.', 'error');
+
+  showLoading('Mengirim pengajuan...');
+  try {
+    const u = STATE.user;
+    const res = await apiPost({
+      action: 'izin',
+      id_personel: u.ID_Personel,
+      nama: u.Nama_Lengkap,
+      jabatan: u.Jabatan,
+      regu: u.Regu,
+      site: document.getElementById('absenSiteSelect').value || u.Site_Penempatan,
+      jenis: document.getElementById('izinJenis').value,
+      tgl_mulai: mulai,
+      tgl_selesai: selesai,
+      pengganti: document.getElementById('izinPengganti').value,
+      alasan,
+      buktiBase64: STATE.photos.izin
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      document.getElementById('izinAlasan').value = '';
+      clearCapturedPhoto('izin');
+      loadDashboard();
+    } else showToast(res.message, 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error pengajuan: ' + err.message, 'error');
+  }
+}
+
+// ============================================================================
+// MONITORING, APPROVAL, & CETAK LAPORAN PDF
+// ============================================================================
+async function loadDashboard() {
+  if (!STATE.user) return;
+  const site = document.getElementById('monSiteFilter').value || 'ALL SITE';
+  const tanggal = document.getElementById('monDateFilter').value || getLocalDateStr();
+  try {
+    const [dash, mut] = await Promise.all([
+      apiGet({ action: 'getDashboard', site, tanggal, id_personel: STATE.user.ID_Personel }),
+      apiGet({ action: 'getLogs', type: 'mutasi', site, startDate: tanggal, endDate: tanggal })
+    ]);
+    if (dash.status === 'success') {
+      STATE.dashboard = dash;
+      STATE.mutasiLogs = (mut && mut.data) ? mut.data : [];
+      updateTodayStatusUI(dash.myStatus);
+      updateKpiUI(dash.summary);
+      renderPatroliCheckpoints();
+      renderMonitorFeed();
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function updateTodayStatusUI(my) {
+  const badge = document.getElementById('todayAbsenBadge');
+  const inEl = document.getElementById('todayClockIn');
+  const outEl = document.getElementById('todayClockOut');
+  if (!my) {
+    badge.textContent = 'Belum Absen';
+    badge.className = 'inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-zinc-800 text-zinc-300 border border-zinc-700';
+    inEl.textContent = '--:--:--';
+    outEl.textContent = '--:--:--';
+    return;
+  }
+  inEl.textContent = my.Clock_In || '--:--:--';
+  outEl.textContent = my.Clock_Out && my.Clock_Out !== '-' ? my.Clock_Out : '--:--:--';
+  if (my.Clock_Out && my.Clock_Out !== '-') {
+    badge.textContent = 'Selesai Shift';
+    badge.className = 'inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-500/20 text-blue-300 border border-blue-500/40';
+  } else {
+    badge.textContent = 'ON DUTY';
+    badge.className = 'inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+  }
+}
+
+function updateKpiUI(s) {
+  if (!s) return;
+  document.getElementById('kpiHadir').textContent = s.totalHadirHariIni || 0;
+  document.getElementById('kpiPatroli').textContent = s.totalPatroliHariIni || 0;
+  document.getElementById('kpiTemuan').textContent = s.totalTemuanOpen || 0;
+  document.getElementById('kpiIzin').textContent = s.totalIzinPending || 0;
+}
+
+function switchMonitorFeed(feed) {
+  STATE.currentMonitorFeed = feed;
+  document.querySelectorAll('.mon-feed-btn').forEach(b => {
+    b.className = 'mon-feed-btn shrink-0 bg-white border border-slate-200 text-slate-600 text-[11px] font-bold px-3 py-1.5 rounded-full';
+  });
+  document.getElementById(`monFeedBtn-${feed}`).className = 'mon-feed-btn shrink-0 bg-zinc-900 text-amber-400 text-[11px] font-extrabold px-3 py-1.5 rounded-full';
+  renderMonitorFeed();
+}
+
+function renderMonitorFeed() {
+  const feed = STATE.currentMonitorFeed;
+  const el = document.getElementById('monitorFeedContainer');
+  const roleUp = STATE.user ? String(STATE.user.Jabatan).toUpperCase() : '';
+  const isSupervisor = ['DANRU', 'KORLAP', 'ADMIN'].includes(roleUp);
+
+  if (feed === 'absensi') {
+    const rows = STATE.dashboard.absensi || [];
+    if (!rows.length) return el.innerHTML = emptyCard('Belum ada log absensi pada tanggal ini.');
+    el.innerHTML = rows.map(r => `
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-1.5">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-black text-slate-900">${esc(r.Nama)} <span class="text-[10px] font-bold text-red-600">(${esc(r.Regu)})</span></p>
+            <p class="text-[10px] text-slate-500">${esc(r.Jabatan)} • ${esc(r.Site)} • ${esc(r.Shift)}</p>
+          </div>
+          <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${esc(r.Kategori)}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-[10px] bg-slate-50 p-2 rounded-xl border border-slate-100 font-mono">
+          <div><span class="text-slate-400 block font-sans">IN</span><b class="text-emerald-700">${esc(r.Clock_In)}</b></div>
+          <div><span class="text-slate-400 block font-sans">OUT</span><b class="text-red-600">${esc(r.Clock_Out)}</b></div>
+          <div><span class="text-slate-400 block font-sans">DURASI</span><b>${esc(r.Durasi_Kerja)}</b></div>
+        </div>
+        <div class="flex gap-2 text-[10px] pt-0.5">
+          ${r.Foto_In && r.Foto_In !== '-' ? `<a href="${esc(r.Foto_In)}" target="_blank" class="text-blue-600 font-bold underline"><i class="fa-solid fa-image mr-0.5"></i>Foto Masuk</a>` : ''}
+          ${r.Foto_Out && r.Foto_Out !== '-' ? `<a href="${esc(r.Foto_Out)}" target="_blank" class="text-amber-600 font-bold underline"><i class="fa-solid fa-image mr-0.5"></i>Foto Pulang</a>` : ''}
+        </div>
+      </div>
+    `).join('');
+  } else if (feed === 'patroli') {
+    const rows = STATE.dashboard.patroli || [];
+    if (!rows.length) return el.innerHTML = emptyCard('Belum ada log patroli pada tanggal ini.');
+    el.innerHTML = rows.map(r => `
+      <div class="bg-white rounded-2xl p-3.5 border ${r.Status_Tindak_Lanjut === 'OPEN' ? 'border-red-400 bg-red-50/20' : 'border-slate-200'} shadow-sm space-y-1.5">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <p class="text-xs font-black text-slate-900">${esc(r.Nama_Titik)}</p>
+            <p class="text-[10px] text-slate-500">${esc(r.Jam)} WIB • ${esc(r.Nama_Petugas)} (${esc(r.Regu)}) • ${esc(r.Site)}</p>
+          </div>
+          <span class="text-[9px] font-black px-2 py-0.5 rounded-full shrink-0 ${r.Status_Kondisi === 'Ada Temuan' ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-700'}">${esc(r.Status_Kondisi)}</span>
+        </div>
+        <p class="text-[11px] text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">${esc(r.Catatan_Temuan)}</p>
+        <div class="flex items-center justify-between pt-1">
+          ${r.Foto_Live && r.Foto_Live !== '-' ? `<a href="${esc(r.Foto_Live)}" target="_blank" class="text-[10px] text-blue-600 font-bold underline"><i class="fa-solid fa-camera mr-1"></i>Lihat Foto Live</a>` : '<span></span>'}
+          ${r.Status_Tindak_Lanjut === 'OPEN' && isSupervisor
+            ? `<button onclick="closePatroliTemuan('${esc(r.ID_Patroli)}')" class="bg-zinc-900 text-amber-400 text-[10px] font-bold px-2.5 py-1 rounded-lg">Tutup Temuan</button>`
+            : `<span class="text-[9px] font-bold text-slate-400">${esc(r.Status_Tindak_Lanjut)}</span>`}
+        </div>
+      </div>
+    `).join('');
+  } else if (feed === 'kegiatan') {
+    const rows = STATE.dashboard.kegiatan || [];
+    if (!rows.length) return el.innerHTML = emptyCard('Belum ada laporan kegiatan pada tanggal ini.');
+    el.innerHTML = rows.map(r => `
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-1.5">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <span class="text-[9px] font-extrabold bg-zinc-900 text-amber-400 px-2 py-0.5 rounded">${esc(r.Kategori_Laporan)}</span>
+            <p class="text-xs font-black text-slate-900 mt-1">${esc(r.Judul_Kegiatan)}</p>
+            <p class="text-[10px] text-slate-500">${esc(r.Jam)} WIB • ${esc(r.Nama_Petugas)} • ${esc(r.Area_Lokasi)}</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-700">${esc(r.Uraian_Lengkap)}</p>
+        <div class="flex gap-3 text-[10px] pt-1">
+          ${r.Foto_1 && r.Foto_1 !== '-' ? `<a href="${esc(r.Foto_1)}" target="_blank" class="text-blue-600 font-bold underline"><i class="fa-solid fa-image mr-0.5"></i>Foto 1</a>` : ''}
+          ${r.Foto_2 && r.Foto_2 !== '-' ? `<a href="${esc(r.Foto_2)}" target="_blank" class="text-blue-600 font-bold underline"><i class="fa-solid fa-image mr-0.5"></i>Foto 2</a>` : ''}
+        </div>
+      </div>
+    `).join('');
+  } else if (feed === 'mutasi') {
+    const rows = STATE.mutasiLogs || [];
+    if (!rows.length) return el.innerHTML = emptyCard('Belum ada serah terima shift pada tanggal ini.');
+    el.innerHTML = rows.map(r => `
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-1.5">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-xs font-black text-slate-900">${esc(r.Regu_Lama)} &rarr; ${esc(r.Regu_Baru)} (${esc(r.Site)})</p>
+            <p class="text-[10px] text-slate-500">Serah: ${esc(r.Petugas_Serah)} | Terima: ${esc(r.Petugas_Terima)}</p>
+          </div>
+          <span class="text-[9px] font-bold px-2 py-0.5 rounded-full ${String(r.Verifikasi_Danru).includes('VERIFIED') ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${esc(r.Verifikasi_Danru)}</span>
+        </div>
+        <p class="text-[10px] text-slate-600"><b>Inventaris:</b> ${esc(r.Checklist_Inventaris)}</p>
+        <p class="text-[10px] text-slate-600"><b>Catatan:</b> ${esc(r.Catatan_Penting)}</p>
+        <div class="flex justify-between items-center pt-1">
+          ${r.Foto_Serah_Terima && r.Foto_Serah_Terima !== '-' ? `<a href="${esc(r.Foto_Serah_Terima)}" target="_blank" class="text-[10px] text-blue-600 font-bold underline">Lihat Foto</a>` : '<span></span>'}
+          ${r.Verifikasi_Danru === 'PENDING DANRU' && isSupervisor
+            ? `<button onclick="verifikasiMutasi('${esc(r.ID_Mutasi)}')" class="bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Verifikasi Danru</button>`
+            : ''}
+        </div>
+      </div>
+    `).join('');
+  } else if (feed === 'izin') {
+    const rows = STATE.dashboard.izinPending || [];
+    if (!rows.length) return el.innerHTML = emptyCard('Tidak ada pengajuan izin/cuti pending.');
+    el.innerHTML = rows.map(r => `
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2">
+        <div class="flex justify-between items-start">
+          <div>
+            <span class="text-[9px] font-extrabold bg-blue-100 text-blue-700 px-2 py-0.5 rounded">${esc(r.Jenis)}</span>
+            <p class="text-xs font-black text-slate-900 mt-1">${esc(r.Nama)} (${esc(r.Regu)})</p>
+            <p class="text-[10px] text-slate-500">${esc(r.Tgl_Mulai)} s/d ${esc(r.Tgl_Selesai)} • Pengganti: ${esc(r.Pengganti_Shift)}</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-700">${esc(r.Alasan)}</p>
+        <div class="grid grid-cols-3 gap-1 text-[9px] text-center font-bold">
+          <div class="bg-slate-50 p-1 rounded border">Danru: ${esc(r.Approval_Danru)}</div>
+          <div class="bg-slate-50 p-1 rounded border">Korlap: ${esc(r.Approval_Korlap)}</div>
+          <div class="bg-slate-50 p-1 rounded border">Admin: ${esc(r.Approval_Admin)}</div>
+        </div>
+        ${isSupervisor ? `
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="processApproval('${esc(r.ID_Pengajuan)}','APPROVED')" class="bg-emerald-600 text-white text-[11px] font-bold py-2 rounded-xl">Approve (${roleUp})</button>
+          <button onclick="processApproval('${esc(r.ID_Pengajuan)}','REJECTED')" class="bg-red-600 text-white text-[11px] font-bold py-2 rounded-xl">Reject</button>
+        </div>` : ''}
+      </div>
+    `).join('');
+  }
+}
+
+async function closePatroliTemuan(idPatroli) {
+  showLoading('Menutup temuan...');
+  const res = await apiPost({ action: 'tindakLanjutPatroli', id_patroli: idPatroli, oleh: STATE.user.Nama_Lengkap });
+  hideLoading();
+  showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
+  loadDashboard();
+}
+
+async function verifikasiMutasi(idMutasi) {
+  showLoading('Memverifikasi mutasi...');
+  const res = await apiPost({ action: 'verifikasiMutasi', id_mutasi: idMutasi, danru: STATE.user.Nama_Lengkap });
+  hideLoading();
+  showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
+  loadDashboard();
+}
+
+async function processApproval(idPengajuan, decision) {
+  showLoading('Memproses approval...');
+  const res = await apiPost({
+    action: 'approval',
+    id_pengajuan: idPengajuan,
+    role: String(STATE.user.Jabatan).toUpperCase(),
+    decision
+  });
+  hideLoading();
+  showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
+  loadDashboard();
+}
+
+// ============================================================================
+// ADMIN: GENERATOR STIKER BARCODE + QR, PERSONEL CRUD, TITIK, REKAP
+// ============================================================================
+function renderBarcodePreviewList() {
+  const siteF = document.getElementById('barcodeSiteFilter')?.value || 'ALL SITE';
+  const list = STATE.titikPatroli.filter(t => siteF === 'ALL SITE' || t.Nama_Site === siteF)
+    .sort((a, b) => (a.Nama_Site.localeCompare(b.Nama_Site)) || (Number(a.Urutan) - Number(b.Urutan)));
+
+  const container = document.getElementById('barcodePreviewContainer');
+  if (!container) return;
+  if (!list.length) {
+    container.innerHTML = emptyCard('Tidak ada titik patroli.');
+    return;
+  }
+
+  container.innerHTML = list.map((t, idx) => `
+    <div class="bg-white rounded-2xl p-4 border-2 border-zinc-900 shadow-sm space-y-2">
+      <div class="flex items-center justify-between border-b-2 border-red-600 pb-2">
+        <div class="flex items-center gap-2">
+          <img src="${FALLBACK_LOGO}" class="w-9 h-9 object-contain" />
+          <div>
+            <p class="text-[9px] font-black text-red-600 tracking-widest uppercase">GUARDE 515 • CHECKPOINT PATROLI</p>
+            <p class="text-xs font-black text-zinc-900">${esc(t.Nama_Site)}</p>
+          </div>
+        </div>
+        <span class="bg-zinc-900 text-amber-400 text-xs font-black px-2.5 py-1 rounded-lg">#${esc(t.Urutan)}</span>
+      </div>
+      <div class="text-center py-1">
+        <p class="text-sm font-black text-zinc-900 uppercase">${esc(t.Nama_Titik)}</p>
+        <p class="text-[10px] font-bold text-slate-500">${esc(t.Lantai_Area)}</p>
+      </div>
+      <div class="flex items-center justify-around bg-slate-50 rounded-xl p-3 border border-slate-200 gap-2">
+        <div id="qrBox-${idx}" class="bg-white p-1.5 rounded-lg border"></div>
+        <div class="flex-1 text-center overflow-hidden">
+          <svg id="barBox-${idx}" class="w-full max-w-[190px] mx-auto"></svg>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  list.forEach((t, idx) => {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(String(t.Kode_Barcode));
+      qr.make();
+      document.getElementById(`qrBox-${idx}`).innerHTML = qr.createImgTag(3, 2);
+    } catch (e) {}
+    try {
+      JsBarcode(`#barBox-${idx}`, String(t.Kode_Barcode), {
+        format: 'CODE128', width: 1.5, height: 48, displayValue: true, fontSize: 12, margin: 4
+      });
+    } catch (e) {}
+  });
+}
+
+function printBarcodeStickers() {
+  const siteF = document.getElementById('barcodeSiteFilter').value || 'ALL SITE';
+  const list = STATE.titikPatroli.filter(t => siteF === 'ALL SITE' || t.Nama_Site === siteF)
+    .sort((a, b) => (a.Nama_Site.localeCompare(b.Nama_Site)) || (Number(a.Urutan) - Number(b.Urutan)));
+  if (!list.length) return showToast('Tidak ada stiker untuk dicetak.', 'error');
+
+  const printEl = document.getElementById('printArea');
+  printEl.innerHTML = `
+    <div style="padding:10mm; font-family:Inter,sans-serif;">
+      <div style="text-align:center; margin-bottom:6mm; border-bottom:2px solid #dc2626; padding-bottom:3mm;">
+        <h2 style="margin:0; font-size:16px; font-weight:900;">STIKER TITIK PATROLI BARCODE &amp; QR - GUARDE 515</h2>
+        <p style="margin:2px 0 0; font-size:11px; color:#555;">Site: ${esc(siteF)} | Total: ${list.length} Titik</p>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6mm;">
+        ${list.map((t, idx) => `
+          <div class="sticker-card" style="border:2px solid #09090b; border-radius:10px; padding:4mm; background:#fff;">
+            <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #dc2626; padding-bottom:2mm; margin-bottom:2.5mm;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <img src="${FALLBACK_LOGO}" style="width:32px; height:32px; object-fit:contain;" />
+                <div>
+                  <div style="font-size:8px; font-weight:900; color:#dc2626; letter-spacing:1px;">GUARDE 515 SECURITY</div>
+                  <div style="font-size:10px; font-weight:900;">${esc(t.Nama_Site)}</div>
+                </div>
+              </div>
+              <div style="background:#09090b; color:#facc15; font-size:11px; font-weight:900; padding:2px 7px; border-radius:5px;">#${esc(t.Urutan)}</div>
+            </div>
+            <div style="text-align:center; margin-bottom:2.5mm;">
+              <div style="font-size:12px; font-weight:900; text-transform:uppercase;">${esc(t.Nama_Titik)}</div>
+              <div style="font-size:9px; color:#555;">${esc(t.Lantai_Area)}</div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-around; gap:4px; background:#f8fafc; padding:3mm; border-radius:6px; border:1px solid #e2e8f0;">
+              <div id="printQr-${idx}"></div>
+              <svg id="printBar-${idx}" style="max-width:155px;"></svg>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  list.forEach((t, idx) => {
+    const qr = qrcode(0, 'M');
+    qr.addData(String(t.Kode_Barcode));
+    qr.make();
+    document.getElementById(`printQr-${idx}`).innerHTML = qr.createImgTag(3, 1);
+    JsBarcode(`#printBar-${idx}`, String(t.Kode_Barcode), {
+      format: 'CODE128', width: 1.4, height: 44, displayValue: true, fontSize: 11, margin: 2
+    });
+  });
+
+  setTimeout(() => window.print(), 250);
+}
+
+function printDailyReport() {
+  const tgl = document.getElementById('monDateFilter').value || getLocalDateStr();
+  const site = document.getElementById('monSiteFilter').value || 'ALL SITE';
+  const d = STATE.dashboard;
+  const printEl = document.getElementById('printArea');
+
+  const absRows = (d.absensi || []).map((r, i) => `
+    <tr>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${i + 1}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Nama)} (${esc(r.Regu)})</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Jabatan)}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Shift)}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${esc(r.Clock_In)}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${esc(r.Clock_Out)}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${esc(r.Durasi_Kerja)}</td>
+    </tr>`).join('') || `<tr><td colspan="7" style="border:1px solid #ccc; padding:6px; text-align:center;">Tidak ada data absensi</td></tr>`;
+
+  const ptrRows = (d.patroli || []).map((r, i) => `
+    <tr>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${i + 1}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${esc(r.Jam)}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Nama_Titik)} (${esc(r.Kode_Barcode)})</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Nama_Petugas)}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center; font-weight:bold;">${esc(r.Status_Kondisi)}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Catatan_Temuan)}</td>
+    </tr>`).join('') || `<tr><td colspan="6" style="border:1px solid #ccc; padding:6px; text-align:center;">Tidak ada data patroli</td></tr>`;
+
+  const kegRows = (d.kegiatan || []).map((r, i) => `
+    <tr>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${i + 1}</td>
+      <td style="border:1px solid #ccc; padding:4px; text-align:center;">${esc(r.Jam)}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Kategori_Laporan)}</td>
+      <td style="border:1px solid #ccc; padding:4px;"><b>${esc(r.Judul_Kegiatan)}</b><br/>${esc(r.Uraian_Lengkap)}</td>
+      <td style="border:1px solid #ccc; padding:4px;">${esc(r.Nama_Petugas)}</td>
+    </tr>`).join('') || `<tr><td colspan="5" style="border:1px solid #ccc; padding:6px; text-align:center;">Tidak ada laporan kegiatan</td></tr>`;
+
+  printEl.innerHTML = `
+    <div style="padding:12mm; font-family:Inter,sans-serif; font-size:11px; color:#111;">
+      <div style="display:flex; align-items:center; gap:12px; border-bottom:3px solid #dc2626; padding-bottom:8px; margin-bottom:14px;">
+        <img src="${FALLBACK_LOGO}" style="width:56px; height:56px; object-fit:contain;" />
+        <div style="flex:1;">
+          <div style="font-size:10px; font-weight:800; color:#dc2626; letter-spacing:2px;">SAFETY &amp; SECURITY SERVICES</div>
+          <div style="font-size:18px; font-weight:900;">LAPORAN OPERASIONAL HARIAN GUARDE 515</div>
+          <div style="font-size:11px; color:#444;">Lokasi: <b>${esc(site)}</b> | Tanggal: <b>${esc(tgl)}</b> | Dicetak oleh: ${esc(STATE.user.Nama_Lengkap)}</div>
+        </div>
+      </div>
+
+      <h3 style="font-size:12px; font-weight:900; margin:12px 0 6px; text-transform:uppercase;">I. Rekap Kehadiran Shift 12 Jam (${(d.absensi||[]).length} Personel)</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:10px; margin-bottom:14px;">
+        <thead style="background:#09090b; color:#fff;">
+          <tr><th style="padding:5px;border:1px solid #09090b;">No</th><th style="padding:5px;border:1px solid #09090b;">Nama &amp; Regu</th><th style="padding:5px;border:1px solid #09090b;">Jabatan</th><th style="padding:5px;border:1px solid #09090b;">Shift</th><th style="padding:5px;border:1px solid #09090b;">Masuk</th><th style="padding:5px;border:1px solid #09090b;">Pulang</th><th style="padding:5px;border:1px solid #09090b;">Durasi</th></tr>
+        </thead>
+        <tbody>${absRows}</tbody>
+      </table>
+
+      <h3 style="font-size:12px; font-weight:900; margin:12px 0 6px; text-transform:uppercase;">II. Log Patroli Barcode (${(d.patroli||[]).length} Titik Scan)</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:10px; margin-bottom:14px;">
+        <thead style="background:#09090b; color:#fff;">
+          <tr><th style="padding:5px;border:1px solid #09090b;">No</th><th style="padding:5px;border:1px solid #09090b;">Jam</th><th style="padding:5px;border:1px solid #09090b;">Titik Patroli</th><th style="padding:5px;border:1px solid #09090b;">Petugas</th><th style="padding:5px;border:1px solid #09090b;">Status</th><th style="padding:5px;border:1px solid #09090b;">Catatan</th></tr>
+        </thead>
+        <tbody>${ptrRows}</tbody>
+      </table>
+
+      <h3 style="font-size:12px; font-weight:900; margin:12px 0 6px; text-transform:uppercase;">III. Laporan Kegiatan &amp; Insiden (${(d.kegiatan||[]).length} Laporan)</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:10px; margin-bottom:24px;">
+        <thead style="background:#09090b; color:#fff;">
+          <tr><th style="padding:5px;border:1px solid #09090b;">No</th><th style="padding:5px;border:1px solid #09090b;">Jam</th><th style="padding:5px;border:1px solid #09090b;">Kategori</th><th style="padding:5px;border:1px solid #09090b;">Uraian Kegiatan</th><th style="padding:5px;border:1px solid #09090b;">Petugas</th></tr>
+        </thead>
+        <tbody>${kegRows}</tbody>
+      </table>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10mm; text-align:center; margin-top:25px;">
+        <div><p>Dibuat Oleh,<br/><b>Danru Jaga</b></p><br/><br/><br/><p>( ___________________ )</p></div>
+        <div><p>Diperiksa Oleh,<br/><b>Korlap Guarde 515</b></p><br/><br/><br/><p>( ___________________ )</p></div>
+        <div><p>Mengetahui,<br/><b>Manajemen / User RS</b></p><br/><br/><br/><p>( ___________________ )</p></div>
+      </div>
+    </div>
+  `;
+  setTimeout(() => window.print(), 250);
+}
+
+// ADMIN PERSONEL CRUD
+function renderAdminPersonelList() {
+  const el = document.getElementById('adminPersonelList');
+  if (!el) return;
+  el.innerHTML = STATE.personel.map(p => `
+    <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <p class="text-xs font-black text-slate-900 truncate">${esc(p.Nama_Lengkap)}</p>
+        <p class="text-[10px] text-slate-500 truncate">${esc(p.ID_Personel)} • ${esc(p.Jabatan)} (${esc(p.Regu)}) • ${esc(p.Site_Penempatan)}</p>
+      </div>
+      <div class="flex gap-1.5 shrink-0">
+        <button onclick="openPersonelModal('${esc(p.ID_Personel)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-pen"></i></button>
+        <button onclick="deletePersonel('${esc(p.ID_Personel)}','${esc(p.Nama_Lengkap)}')" class="bg-red-50 hover:bg-red-100 text-red-600 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openPersonelModal(editId) {
+  document.getElementById('personelModal').classList.remove('hidden');
+  if (editId) {
+    const p = STATE.personel.find(x => x.ID_Personel === editId);
+    if (!p) return;
+    document.getElementById('persModalTitle').textContent = 'Edit Personel';
+    document.getElementById('persMode').value = 'edit';
+    document.getElementById('persId').value = p.ID_Personel;
+    document.getElementById('persId').readOnly = true;
+    document.getElementById('persNama').value = p.Nama_Lengkap;
+    document.getElementById('persJabatan').value = p.Jabatan;
+    document.getElementById('persRegu').value = p.Regu;
+    document.getElementById('persSite').value = p.Site_Penempatan;
+    document.getElementById('persHp').value = p.No_HP || '';
+    document.getElementById('persEmail').value = p.Email || '';
+    document.getElementById('persPin').value = '';
+    document.getElementById('persPin').placeholder = 'Kosongkan jika tetap';
+  } else {
+    document.getElementById('persModalTitle').textContent = 'Tambah Personel Baru';
+    document.getElementById('persMode').value = 'add';
+    document.getElementById('persId').value = '';
+    document.getElementById('persId').readOnly = false;
+    document.getElementById('persNama').value = '';
+    document.getElementById('persHp').value = '';
+    document.getElementById('persEmail').value = '';
+    document.getElementById('persPin').value = '1234';
+  }
+}
+
+function closePersonelModal() {
+  document.getElementById('personelModal').classList.add('hidden');
+}
+
+async function savePersonel() {
+  const mode = document.getElementById('persMode').value;
+  const p = {
+    ID_Personel: document.getElementById('persId').value.trim().toUpperCase(),
+    Nama_Lengkap: document.getElementById('persNama').value.trim(),
+    Jabatan: document.getElementById('persJabatan').value,
+    Regu: document.getElementById('persRegu').value,
+    Site_Penempatan: document.getElementById('persSite').value,
+    No_HP: document.getElementById('persHp').value.trim() || '-',
+    Email: document.getElementById('persEmail').value.trim() || '-',
+    PIN: document.getElementById('persPin').value.trim(),
+    Status: 'AKTIF'
+  };
+  if (!p.ID_Personel || !p.Nama_Lengkap) return showToast('ID dan Nama Personel wajib diisi.', 'error');
+
+  showLoading('Menyimpan data personel...');
+  const res = await apiPost({
+    action: 'managePersonel',
+    actor_id: STATE.user.ID_Personel,
+    actor_pin: STATE.userPin,
+    mode,
+    personel: p
+  });
+  hideLoading();
+  if (res.status === 'success') {
+    showToast(res.message, 'success');
+    closePersonelModal();
+    initAppData();
+  } else showToast(res.message || 'Gagal simpan personel.', 'error');
+}
+
+async function deletePersonel(id, nama) {
+  if (!confirm(`Non-aktifkan personel ${nama} (${id})?`)) return;
+  showLoading('Menonaktifkan personel...');
+  const res = await apiPost({
+    action: 'managePersonel',
+    actor_id: STATE.user.ID_Personel,
+    actor_pin: STATE.userPin,
+    mode: 'delete',
+    personel: { ID_Personel: id }
+  });
+  hideLoading();
+  showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
+  initAppData();
+}
+
+async function submitNewTitik() {
+  const kode = document.getElementById('newTitikKode').value.trim().toUpperCase();
+  const nama = document.getElementById('newTitikNama').value.trim();
+  if (!kode || !nama) return showToast('Kode Barcode dan Nama Titik wajib diisi.', 'error');
+
+  showLoading('Menambahkan titik patroli...');
+  const res = await apiPost({
+    action: 'manageTitik',
+    actor_id: STATE.user.ID_Personel,
+    actor_pin: STATE.userPin,
+    titik: {
+      Kode_Barcode: kode,
+      Nama_Site: document.getElementById('newTitikSite').value,
+      Urutan: Number(document.getElementById('newTitikUrutan').value) || 1,
+      Nama_Titik: nama,
+      Lantai_Area: document.getElementById('newTitikArea').value.trim() || '-',
+      Wajib_Foto: document.getElementById('newTitikFoto').value
+    }
+  });
+  hideLoading();
+  if (res.status === 'success') {
+    showToast(res.message, 'success');
+    document.getElementById('newTitikKode').value = '';
+    document.getElementById('newTitikNama').value = '';
+    initAppData();
+  } else showToast(res.message, 'error');
+}
+
+async function loadRekapTable() {
+  const site = document.getElementById('rekapSiteFilter').value || 'ALL SITE';
+  showLoading('Memuat rekap absensi...');
+  try {
+    const res = await apiGet({ action: 'getRekap', site });
+    hideLoading();
+    const tbody = document.getElementById('rekapTableBody');
+    const rows = res.data || [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-slate-400">Belum ada data rekap.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="px-3 py-2">
+          <p class="font-extrabold text-slate-900">${esc(r.Nama)}</p>
+          <p class="text-[9px] text-slate-500">${esc(r.Jabatan)} • ${esc(r.Regu)}</p>
+        </td>
+        <td class="px-2 py-2 text-center font-black text-emerald-700">${esc(r.Hadir_12J)}</td>
+        <td class="px-2 py-2 text-center font-bold text-amber-600">${esc(r.Lembur_Backup)}</td>
+        <td class="px-2 py-2 text-center text-slate-600">${esc(r.Izin)}/${esc(r.Sakit)}/${esc(r.Cuti)}</td>
+        <td class="px-2 py-2 text-center font-bold text-blue-600">${esc(r.Total_Patroli)}</td>
+        <td class="px-2 py-2 text-center font-bold text-zinc-800">${esc(r.Total_Kegiatan)}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    hideLoading();
+    showToast('Gagal muat rekap: ' + err.message, 'error');
+  }
+}
+
+// ============================================================================
+// UI HELPERS
+// ============================================================================
+function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function emptyCard(msg) {
+  return `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">${msg}</div>`;
+}
+
+function showLoading(txt) {
+  document.getElementById('loadingText').textContent = txt || 'Memproses...';
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.add('hidden');
+}
+
+function showToast(msg, type) {
+  const wrap = document.getElementById('toastContainer');
+  const div = document.createElement('div');
+  const cls = type === 'success'
+    ? 'bg-emerald-600 text-white'
+    : (type === 'error' ? 'bg-red-600 text-white' : 'bg-zinc-900 text-amber-400 border border-amber-500/40');
+  div.className = `${cls} px-4 py-3 rounded-2xl text-xs font-bold shadow-xl text-center pointer-events-auto`;
+  div.textContent = msg;
+  wrap.appendChild(div);
+  setTimeout(() => div.remove(), 3500);
+}
+</script>
+</body>
+</html>

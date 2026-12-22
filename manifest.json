@@ -1,0 +1,25 @@
+{
+  "name": "Guarde 515 - Safety & Security Services",
+  "short_name": "Guarde 515",
+  "description": "Aplikasi PWA Absensi Security Shift 12 Jam, Patroli Scan Barcode GPS, Laporan Kegiatan, dan Buku Mutasi Guarde 515.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
