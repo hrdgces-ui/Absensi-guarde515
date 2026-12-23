@@ -18,6 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
 
   <style>
     body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -35,6 +36,9 @@
     .nav-btn.active .nav-indicator { opacity: 1; transform: scaleX(1); }
     .nav-indicator { opacity: 0; transform: scaleX(0); transition: all 0.2s; }
     #qrReader video { border-radius: 1rem; object-fit: cover; }
+    @keyframes faceShake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+    .face-shake { animation: faceShake 0.35s ease-in-out; }
+    .mirror-video { transform: scaleX(-1); }
 
     /* Simple QR Sticker Styling */
     .qr-img-wrap img { width: 100% !important; height: auto !important; display: block; image-rendering: pixelated; }
@@ -66,7 +70,7 @@
         <p class="text-[8.5px] font-bold tracking-[0.18em] text-amber-400 uppercase leading-none">SAFETY &amp; SECURITY</p>
         <div class="flex items-center gap-1.5 mt-1">
           <h1 class="text-[16px] font-black tracking-wider text-white leading-none">GUARDE 515</h1>
-          <span class="bg-red-600 text-white text-[8.5px] font-extrabold px-1.5 py-0.5 rounded leading-none">V1.1</span>
+          <span class="bg-red-600 text-white text-[8.5px] font-extrabold px-1.5 py-0.5 rounded leading-none">V1.2</span>
         </div>
       </div>
     </div>
@@ -807,9 +811,9 @@
   </div>
 </div>
 
-<!-- MODAL: LIVE CAMERA + WATERMARK -->
+<!-- MODAL: LIVE CAMERA + WATERMARK + FACE VERIFICATION & HALF-BODY GUIDE -->
 <div id="cameraModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
-  <div class="px-4 py-3 bg-zinc-950/90 text-white flex items-center justify-between border-b border-zinc-800">
+  <div class="px-4 py-3 bg-zinc-950/95 text-white flex items-center justify-between border-b border-zinc-800 shrink-0">
     <div>
       <p id="cameraTitle" class="text-xs font-black tracking-wide uppercase text-amber-400">LIVE CAMERA</p>
       <p id="cameraSub" class="text-[10px] text-zinc-400 font-mono">Watermark GPS &amp; Waktu Aktif</p>
@@ -821,15 +825,49 @@
   </div>
   <div class="flex-1 relative bg-black flex items-center justify-center overflow-hidden">
     <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-    <div class="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm text-white p-2.5 rounded-xl text-[10px] font-mono border border-white/10">
+
+    <!-- OVERLAY KHUSUS ABSENSI: POLA GARIS PUTUS-PUTUS SETENGAH BADAN (KEPALA S/D DADA) + STATUS WAJAH -->
+    <div id="faceGuideOverlay" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-between py-3 px-4">
+      <!-- TOP LIVE FACE STATUS PILL -->
+      <div id="faceStatusWrap" class="w-full max-w-xs flex flex-col items-center gap-1.5 z-10">
+        <div id="faceStatusBadge" class="px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-amber-500/90 text-zinc-950 shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm">
+          <i id="faceStatusIcon" class="fa-solid fa-spinner fa-spin"></i>
+          <span id="faceStatusText">MEMUAT DETEKSI WAJAH...</span>
+        </div>
+        <p id="faceStatusHint" class="text-[10px] font-semibold text-white bg-black/55 px-3 py-1 rounded-lg backdrop-blur-xs text-center">
+          Posisikan kepala sampai dada di dalam garis putus-putus
+        </p>
+      </div>
+
+      <!-- SVG POLA GARIS PUTUS-PUTUS SETENGAH BADAN (KEPALA - LEHER - BAHU - DADA) -->
+      <div id="faceSvgWrap" class="flex-1 w-full flex items-center justify-center my-1 min-h-0">
+        <svg viewBox="0 0 320 420" class="h-full max-h-[64vh] w-auto max-w-[88vw] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Subtle dark backdrop glow for high visibility in bright areas -->
+          <path d="M 46 376 C 46 322, 54 286, 90 268 C 114 256, 128 248, 132 232 C 134 220, 132 210, 124 200 C 104 178, 98 148, 102 116 C 107 74, 130 48, 160 48 C 190 48, 213 74, 218 116 C 222 148, 216 178, 196 200 C 188 210, 186 220, 188 232 C 192 248, 206 256, 230 268 C 266 286, 274 322, 274 376 C 274 388, 266 394, 250 396 C 204 402, 116 402, 70 396 C 54 394, 46 388, 46 376 Z"
+                stroke="rgba(0,0,0,0.55)" stroke-width="7.5" stroke-dasharray="11 8" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Main dashed half-body guide path (changes color: amber -> red -> green) -->
+          <path id="faceGuidePath"
+                d="M 46 376 C 46 322, 54 286, 90 268 C 114 256, 128 248, 132 232 C 134 220, 132 210, 124 200 C 104 178, 98 148, 102 116 C 107 74, 130 48, 160 48 C 190 48, 213 74, 218 116 C 222 148, 216 178, 196 200 C 188 210, 186 220, 188 232 C 192 248, 206 256, 230 268 C 266 286, 274 322, 274 376 C 274 388, 266 394, 250 396 C 204 402, 116 402, 70 396 C 54 394, 46 388, 46 376 Z"
+                stroke="#facc15" stroke-width="3.8" stroke-dasharray="11 8" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Subtle horizontal eye-level & chest-level markers -->
+          <line id="faceEyeGuide" x1="126" y1="132" x2="194" y2="132" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="4 5" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <!-- Spacer so SVG sits cleanly above watermark preview bar -->
+      <div class="h-16 shrink-0"></div>
+    </div>
+
+    <div class="absolute bottom-3 left-3 right-3 bg-black/65 backdrop-blur-sm text-white p-2.5 rounded-xl text-[10px] font-mono border border-white/10">
       <div id="camLiveOverlayLine1" class="font-bold text-amber-400">GUARDE 515 LIVE VERIFICATION</div>
       <div id="camLiveOverlayLine2">-</div>
     </div>
   </div>
-  <div class="p-5 bg-zinc-950 flex items-center justify-center border-t border-zinc-800 pb-safe">
+  <div class="p-4 bg-zinc-950 flex flex-col items-center justify-center gap-2 border-t border-zinc-800 pb-safe shrink-0">
     <button id="btnCapturePhoto" type="button" onclick="captureLivePhoto()" class="w-16 h-16 rounded-full bg-white border-4 border-red-600 shadow-lg active:scale-90 transition flex items-center justify-center">
-      <span class="w-12 h-12 rounded-full bg-red-600"></span>
+      <span id="captureInnerDot" class="w-12 h-12 rounded-full bg-red-600 transition-colors"></span>
     </button>
+    <p id="cameraCaptureCaption" class="text-[10px] font-bold text-zinc-400">Tekan tombol untuk mengambil foto</p>
   </div>
   <canvas id="cameraCanvas" class="hidden"></canvas>
 </div>
@@ -946,8 +984,20 @@ const STATE = {
   absenStatusReady: false,
   isSubmittingAbsen: false,
   isCapturingPhoto: false,
-  myTodayLogs: []
+  myTodayLogs: [],
+  faceEngineMode: null, // 'faceapi' | 'native' | null
+  faceEngineLoading: false,
+  faceEngineReady: false,
+  faceEngineError: false,
+  faceLoopTimer: null,
+  faceDetectBusy: false,
+  lastFaceResult: { ok: false, reason: 'loading', score: 0 }
 };
+
+const FACE_MODEL_URLS = [
+  'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model',
+  'https://unpkg.com/@vladmandic/face-api@1.7.14/model'
+];
 
 window.addEventListener('DOMContentLoaded', () => {
   setupLogoFallbacks();
@@ -1225,6 +1275,7 @@ function onUserLoggedIn() {
   autoSelectDefaultShift();
   switchTab('absensi');
   loadDashboard();
+  setTimeout(() => { ensureFaceEngineReady(true); }, 1200);
 }
 
 function applyUserSiteDefaults() {
@@ -1390,15 +1441,257 @@ function toggleDinasLuarUI() {
   document.getElementById('absenKeterangan').classList.toggle('hidden', !checked);
 }
 
+// ============================================================================
+// AI FACE DETECTION ENGINE (ANTI-FRAUD ABSENSI WAJAH + POLA SETENGAH BADAN)
+// ============================================================================
+async function ensureFaceEngineReady(silent) {
+  if (STATE.faceEngineReady) return true;
+  if (STATE.faceEngineLoading) {
+    // Tunggu proses loading berjalan
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      if (STATE.faceEngineReady) return true;
+      if (!STATE.faceEngineLoading) break;
+    }
+    return STATE.faceEngineReady;
+  }
+
+  STATE.faceEngineLoading = true;
+  STATE.faceEngineError = false;
+  try {
+    // Tunggu script defer face-api.js siap (maks ~6 detik)
+    for (let i = 0; i < 30; i++) {
+      if (typeof window.faceapi !== 'undefined') break;
+      await new Promise(r => setTimeout(r, 200));
+    }
+
+    if (typeof window.faceapi !== 'undefined') {
+      let loaded = false;
+      for (const url of FACE_MODEL_URLS) {
+        try {
+          await window.faceapi.nets.tinyFaceDetector.loadFromUri(url);
+          loaded = true;
+          break;
+        } catch (e) {
+          console.warn('Model face-api gagal dari', url, e);
+        }
+      }
+      if (loaded) {
+        STATE.faceEngineMode = 'faceapi';
+        STATE.faceEngineReady = true;
+        STATE.faceEngineLoading = false;
+        return true;
+      }
+    }
+
+    // Fallback: Native Browser FaceDetector API jika tersedia
+    if ('FaceDetector' in window) {
+      STATE.faceEngineMode = 'native';
+      STATE.faceEngineReady = true;
+      STATE.faceEngineLoading = false;
+      return true;
+    }
+
+    STATE.faceEngineError = true;
+    STATE.faceEngineLoading = false;
+    if (!silent) showToast('Gagal memuat deteksi wajah. Pastikan koneksi internet aktif.', 'error');
+    return false;
+  } catch (err) {
+    STATE.faceEngineError = true;
+    STATE.faceEngineLoading = false;
+    if (!silent) showToast('Error deteksi wajah: ' + err.message, 'error');
+    return false;
+  }
+}
+
+async function verifyFaceOnSource(sourceEl, threshold) {
+  const minScore = threshold || 0.45;
+  const srcW = sourceEl.videoWidth || sourceEl.width || 0;
+  const srcH = sourceEl.videoHeight || sourceEl.height || 0;
+  if (!srcW || !srcH) return { ok: false, reason: 'no_frame', score: 0 };
+
+  let boxes = [];
+  try {
+    if (STATE.faceEngineMode === 'faceapi' && typeof window.faceapi !== 'undefined') {
+      const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: minScore });
+      const detections = await window.faceapi.detectAllFaces(sourceEl, opts);
+      boxes = (detections || []).map(d => ({
+        x: d.box.x, y: d.box.y, width: d.box.width, height: d.box.height, score: d.score || 0.8
+      }));
+    } else if (STATE.faceEngineMode === 'native' && 'FaceDetector' in window) {
+      const det = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
+      const faces = await det.detect(sourceEl);
+      boxes = (faces || []).map(f => ({
+        x: f.boundingBox.x, y: f.boundingBox.y, width: f.boundingBox.width, height: f.boundingBox.height, score: 0.9
+      }));
+    } else {
+      return { ok: false, reason: 'engine_unavailable', score: 0 };
+    }
+  } catch (e) {
+    return { ok: false, reason: 'no_face', score: 0 };
+  }
+
+  if (!boxes.length) {
+    return { ok: false, reason: 'no_face', score: 0 };
+  }
+
+  // Ambil wajah terbesar / paling dominan di kamera
+  boxes.sort((a, b) => (b.width * b.height) - (a.width * a.height));
+  const best = boxes[0];
+  const relW = best.width / srcW;
+  const relH = best.height / srcH;
+  const cx = (best.x + best.width / 2) / srcW;
+  const cy = (best.y + best.height / 2) / srcH;
+
+  if (relH < 0.13 && relW < 0.11) {
+    return { ok: false, reason: 'too_far', score: best.score };
+  }
+  if (cx < 0.16 || cx > 0.84 || cy < 0.06 || cy > 0.80) {
+    return { ok: false, reason: 'off_center', score: best.score };
+  }
+  return { ok: true, reason: 'ok', score: best.score };
+}
+
+function updateFaceGuideUI(status) {
+  const pathEl = document.getElementById('faceGuidePath');
+  const badgeEl = document.getElementById('faceStatusBadge');
+  const iconEl = document.getElementById('faceStatusIcon');
+  const txtEl = document.getElementById('faceStatusText');
+  const hintEl = document.getElementById('faceStatusHint');
+  const btnCap = document.getElementById('btnCapturePhoto');
+  const innerDot = document.getElementById('captureInnerDot');
+  const captionEl = document.getElementById('cameraCaptureCaption');
+  if (!pathEl || !badgeEl) return;
+
+  if (status.reason === 'loading') {
+    pathEl.setAttribute('stroke', '#facc15');
+    badgeEl.className = 'px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-amber-400/95 text-zinc-950 shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm';
+    iconEl.className = 'fa-solid fa-spinner fa-spin';
+    txtEl.textContent = 'MEMUAT DETEKSI WAJAH...';
+    hintEl.textContent = 'Mohon tunggu sebentar, posisikan kepala s/d dada di dalam garis';
+    btnCap.className = 'w-16 h-16 rounded-full bg-white/70 border-4 border-amber-400 shadow-lg flex items-center justify-center opacity-70';
+    innerDot.className = 'w-12 h-12 rounded-full bg-amber-400 transition-colors';
+    captionEl.textContent = 'Menyiapkan verifikasi wajah...';
+    captionEl.className = 'text-[10px] font-bold text-amber-400';
+  } else if (status.reason === 'engine_unavailable') {
+    pathEl.setAttribute('stroke', '#ef4444');
+    badgeEl.className = 'px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-red-600/95 text-white shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm';
+    iconEl.className = 'fa-solid fa-wifi';
+    txtEl.textContent = 'DETEKSI WAJAH OFFLINE';
+    hintEl.textContent = 'Koneksi internet diperlukan untuk memuat verifikasi wajah.';
+    btnCap.className = 'w-16 h-16 rounded-full bg-white/60 border-4 border-red-600 shadow-lg flex items-center justify-center opacity-60';
+    innerDot.className = 'w-12 h-12 rounded-full bg-red-600 transition-colors';
+    captionEl.textContent = 'Tutup & buka kamera lagi saat sinyal stabil';
+    captionEl.className = 'text-[10px] font-bold text-red-400';
+  } else if (status.ok) {
+    const pct = Math.min(99, Math.round((status.score || 0.85) * 100));
+    pathEl.setAttribute('stroke', '#22c55e');
+    badgeEl.className = 'px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-emerald-500/95 text-white shadow-lg border border-white/30 flex items-center gap-1.5 backdrop-blur-sm';
+    iconEl.className = 'fa-solid fa-circle-check';
+    txtEl.textContent = `WAJAH TERDETEKSI (${pct}%) • SIAP`;
+    hintEl.textContent = 'Posisi bagus! Tekan tombol hijau untuk mengambil absen.';
+    btnCap.className = 'w-16 h-16 rounded-full bg-white border-4 border-emerald-500 shadow-lg shadow-emerald-500/40 active:scale-90 transition flex items-center justify-center';
+    innerDot.className = 'w-12 h-12 rounded-full bg-emerald-500 transition-colors';
+    captionEl.textContent = 'Wajah valid • Tekan untuk Absen';
+    captionEl.className = 'text-[10px] font-extrabold text-emerald-400';
+  } else if (status.reason === 'too_far' || status.reason === 'off_center') {
+    pathEl.setAttribute('stroke', '#f59e0b');
+    badgeEl.className = 'px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-amber-500/95 text-zinc-950 shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm';
+    iconEl.className = 'fa-solid fa-arrows-to-dot';
+    txtEl.textContent = status.reason === 'too_far' ? 'DEKATKAN WAJAH KE KAMERA' : 'TENGAHKAN POSISI WAJAH';
+    hintEl.textContent = 'Sesuaikan kepala sampai dada tepat di dalam garis putus-putus';
+    btnCap.className = 'w-16 h-16 rounded-full bg-white/80 border-4 border-amber-500 shadow-lg active:scale-90 transition flex items-center justify-center';
+    innerDot.className = 'w-12 h-12 rounded-full bg-amber-500 transition-colors';
+    captionEl.textContent = 'Sesuaikan posisi wajah di dalam garis';
+    captionEl.className = 'text-[10px] font-bold text-amber-400';
+  } else {
+    pathEl.setAttribute('stroke', '#ef4444');
+    badgeEl.className = 'px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-wide bg-red-600/95 text-white shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm';
+    iconEl.className = 'fa-solid fa-face-frown';
+    txtEl.textContent = 'WAJAH TIDAK TERDETEKSI';
+    hintEl.textContent = 'Absen gagal jika wajah tidak terlihat! Hadapkan wajah ke kamera.';
+    btnCap.className = 'w-16 h-16 rounded-full bg-white/70 border-4 border-red-600 shadow-lg active:scale-95 transition flex items-center justify-center opacity-75';
+    innerDot.className = 'w-12 h-12 rounded-full bg-red-600 transition-colors';
+    captionEl.textContent = 'Wajah belum terlihat (Absen akan ditolak)';
+    captionEl.className = 'text-[10px] font-bold text-red-400';
+  }
+}
+
+function triggerFaceFailShake() {
+  const wrap = document.getElementById('faceSvgWrap');
+  if (!wrap) return;
+  wrap.classList.remove('face-shake');
+  void wrap.offsetWidth;
+  wrap.classList.add('face-shake');
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+}
+
+function startFaceDetectLoop() {
+  stopFaceDetectLoop();
+  STATE.lastFaceResult = { ok: false, reason: 'loading', score: 0 };
+  updateFaceGuideUI(STATE.lastFaceResult);
+
+  ensureFaceEngineReady(false).then((ready) => {
+    if (document.getElementById('cameraModal').classList.contains('hidden') || STATE.cameraTarget !== 'absensi') return;
+    if (!ready) {
+      STATE.lastFaceResult = { ok: false, reason: 'engine_unavailable', score: 0 };
+      updateFaceGuideUI(STATE.lastFaceResult);
+      return;
+    }
+    const tickDetect = async () => {
+      if (STATE.faceDetectBusy || STATE.cameraTarget !== 'absensi') return;
+      const video = document.getElementById('cameraVideo');
+      if (!video || !video.videoWidth || video.readyState < 2) return;
+      STATE.faceDetectBusy = true;
+      try {
+        const res = await verifyFaceOnSource(video, 0.45);
+        STATE.lastFaceResult = res;
+        if (STATE.cameraTarget === 'absensi' && !document.getElementById('cameraModal').classList.contains('hidden')) {
+          updateFaceGuideUI(res);
+        }
+      } finally {
+        STATE.faceDetectBusy = false;
+      }
+    };
+    tickDetect();
+    STATE.faceLoopTimer = setInterval(tickDetect, 380);
+  });
+}
+
+function stopFaceDetectLoop() {
+  if (STATE.faceLoopTimer) {
+    clearInterval(STATE.faceLoopTimer);
+    STATE.faceLoopTimer = null;
+  }
+  STATE.faceDetectBusy = false;
+}
+
 async function openCameraFor(target, facing, label) {
   STATE.cameraTarget = target;
   STATE.cameraFacing = facing || 'environment';
   STATE.cameraLabel = label || 'LIVE VERIFICATION';
 
+  const isAbsen = (target === 'absensi');
   document.getElementById('cameraTitle').textContent = `LIVE CAMERA • ${STATE.cameraLabel}`;
-  document.getElementById('btnFlipCamera').classList.toggle('hidden', target === 'absensi');
+  document.getElementById('cameraSub').textContent = isAbsen
+    ? 'Verifikasi Wajah Wajib + Pola Kepala s/d Dada'
+    : 'Watermark GPS & Waktu Aktif';
+  document.getElementById('btnFlipCamera').classList.toggle('hidden', isAbsen);
+  document.getElementById('faceGuideOverlay').classList.toggle('hidden', !isAbsen);
+
+  const btnCap = document.getElementById('btnCapturePhoto');
+  const innerDot = document.getElementById('captureInnerDot');
+  const captionEl = document.getElementById('cameraCaptureCaption');
+  if (!isAbsen) {
+    btnCap.className = 'w-16 h-16 rounded-full bg-white border-4 border-red-600 shadow-lg active:scale-90 transition flex items-center justify-center';
+    innerDot.className = 'w-12 h-12 rounded-full bg-red-600 transition-colors';
+    captionEl.textContent = 'Tekan tombol untuk mengambil foto';
+    captionEl.className = 'text-[10px] font-bold text-zinc-400';
+  }
+
   document.getElementById('cameraModal').classList.remove('hidden');
   await startCameraStream();
+  if (isAbsen) startFaceDetectLoop();
 }
 
 async function startCameraStream() {
@@ -1410,6 +1703,7 @@ async function startCameraStream() {
     });
     STATE.cameraStream = stream;
     const video = document.getElementById('cameraVideo');
+    video.classList.toggle('mirror-video', STATE.cameraFacing === 'user');
     video.srcObject = stream;
     await video.play();
   } catch (err) {
@@ -1419,6 +1713,7 @@ async function startCameraStream() {
 }
 
 function stopCameraStream() {
+  stopFaceDetectLoop();
   if (STATE.cameraStream) {
     STATE.cameraStream.getTracks().forEach(t => t.stop());
     STATE.cameraStream = null;
@@ -1432,62 +1727,98 @@ async function flipLiveCamera() {
 
 function closeCameraModal() {
   stopCameraStream();
+  document.getElementById('faceGuideOverlay').classList.add('hidden');
   document.getElementById('cameraModal').classList.add('hidden');
 }
 
-function captureLivePhoto() {
+async function captureLivePhoto() {
   if (STATE.isCapturingPhoto) return;
   const video = document.getElementById('cameraVideo');
   const canvas = document.getElementById('cameraCanvas');
   if (!video.videoWidth) return showToast('Kamera belum siap.', 'error');
 
-  const maxW = 900;
-  const scale = Math.min(1, maxW / video.videoWidth);
-  const w = Math.round(video.videoWidth * scale);
-  const h = Math.round(video.videoHeight * scale);
-  canvas.width = w;
-  canvas.height = h;
-
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, w, h);
-
-  const barH = Math.max(82, Math.round(h * 0.14));
-  ctx.fillStyle = 'rgba(9, 9, 11, 0.78)';
-  ctx.fillRect(0, h - barH, w, barH);
-  ctx.fillStyle = '#dc2626';
-  ctx.fillRect(0, h - barH, w, 4);
-
-  const nowStr = new Date().toLocaleString('id-ID', { hour12: false }) + ' WIB';
-  const u = STATE.user || { Nama_Lengkap: '-', ID_Personel: '-', Regu: '-', Site_Penempatan: '-' };
-  const activeSite = document.getElementById('absenSiteSelect').value || u.Site_Penempatan;
-  const gpsStr = STATE.gps.lat ? `${STATE.gps.lat.toFixed(6)}, ${STATE.gps.lng.toFixed(6)}` : 'GPS N/A';
-
-  const padX = 16;
-  const f1 = Math.max(15, Math.round(w * 0.022));
-  const f2 = Math.max(13, Math.round(w * 0.018));
-
-  ctx.fillStyle = '#facc15';
-  ctx.font = `900 ${f1}px Inter, sans-serif`;
-  ctx.fillText(`GUARDE 515 • ${STATE.cameraLabel}`, padX, h - barH + f1 + 10);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `700 ${f2}px Inter, sans-serif`;
-  ctx.fillText(`${u.Nama_Lengkap} (${u.ID_Personel}) • ${u.Regu} • ${activeSite}`, padX, h - barH + f1 + f2 + 18);
-
-  ctx.fillStyle = '#d4d4d8';
-  ctx.font = `600 ${f2}px monospace`;
-  ctx.fillText(`${nowStr} • GPS: ${gpsStr}`, padX, h - barH + f1 + (f2 * 2) + 26);
+  const isAbsen = (STATE.cameraTarget === 'absensi');
+  if (isAbsen && !STATE.faceEngineReady) {
+    triggerFaceFailShake();
+    return showToast(
+      STATE.faceEngineError
+        ? 'ABSEN GAGAL! Sistem deteksi wajah gagal dimuat. Cek koneksi internet.'
+        : 'Tunggu sebentar, sistem deteksi wajah sedang disiapkan...',
+      'error'
+    );
+  }
 
   STATE.isCapturingPhoto = true;
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-  closeCameraModal();
+  try {
+    const maxW = 900;
+    const scale = Math.min(1, maxW / video.videoWidth);
+    const w = Math.round(video.videoWidth * scale);
+    const h = Math.round(video.videoHeight * scale);
+    canvas.width = w;
+    canvas.height = h;
 
-  if (STATE.cameraTarget === 'absensi') {
-    executeAbsensiPost(STATE.pendingAbsenType, dataUrl);
-  } else {
-    setCapturedPhoto(STATE.cameraTarget, dataUrl);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, w, h);
+
+    // VERIFIKASI WAJAH FINAL LANGSUNG PADA FRAME FOTO ABSENSI
+    let faceTag = '';
+    if (isAbsen) {
+      const check = await verifyFaceOnSource(canvas, 0.42);
+      STATE.lastFaceResult = check;
+      updateFaceGuideUI(check);
+      if (!check.ok) {
+        triggerFaceFailShake();
+        const msgMap = {
+          no_face: 'ABSEN GAGAL! Wajah tidak terlihat di kamera. Posisikan kepala sampai dada di dalam garis putus-putus.',
+          too_far: 'ABSEN GAGAL! Wajah terlalu jauh. Dekatkan kamera agar wajah terlihat jelas.',
+          off_center: 'ABSEN GAGAL! Posisi wajah di luar pola garis. Arahkan wajah tepat di tengah garis kepala.',
+          engine_unavailable: 'ABSEN GAGAL! Verifikasi wajah tidak tersedia. Periksa koneksi internet Anda.'
+        };
+        showToast(msgMap[check.reason] || msgMap.no_face, 'error');
+        STATE.isCapturingPhoto = false;
+        return;
+      }
+      faceTag = ` • WAJAH OK (${Math.min(99, Math.round((check.score || 0.85) * 100))}%)`;
+    }
+
+    const barH = Math.max(82, Math.round(h * 0.14));
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.78)';
+    ctx.fillRect(0, h - barH, w, barH);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, h - barH, w, 4);
+
+    const nowStr = new Date().toLocaleString('id-ID', { hour12: false }) + ' WIB';
+    const u = STATE.user || { Nama_Lengkap: '-', ID_Personel: '-', Regu: '-', Site_Penempatan: '-' };
+    const activeSite = document.getElementById('absenSiteSelect').value || u.Site_Penempatan;
+    const gpsStr = STATE.gps.lat ? `${STATE.gps.lat.toFixed(6)}, ${STATE.gps.lng.toFixed(6)}` : 'GPS N/A';
+
+    const padX = 16;
+    const f1 = Math.max(15, Math.round(w * 0.022));
+    const f2 = Math.max(13, Math.round(w * 0.018));
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = `900 ${f1}px Inter, sans-serif`;
+    ctx.fillText(`GUARDE 515 • ${STATE.cameraLabel}${faceTag}`, padX, h - barH + f1 + 10);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${f2}px Inter, sans-serif`;
+    ctx.fillText(`${u.Nama_Lengkap} (${u.ID_Personel}) • ${u.Regu} • ${activeSite}`, padX, h - barH + f1 + f2 + 18);
+
+    ctx.fillStyle = '#d4d4d8';
+    ctx.font = `600 ${f2}px monospace`;
+    ctx.fillText(`${nowStr} • GPS: ${gpsStr}`, padX, h - barH + f1 + (f2 * 2) + 26);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    closeCameraModal();
+
+    if (isAbsen) {
+      executeAbsensiPost(STATE.pendingAbsenType, dataUrl);
+    } else {
+      setCapturedPhoto(STATE.cameraTarget, dataUrl);
+    }
+  } finally {
+    setTimeout(() => { STATE.isCapturingPhoto = false; }, 500);
   }
-  setTimeout(() => { STATE.isCapturingPhoto = false; }, 600);
 }
 
 function setCapturedPhoto(key, dataUrl) {
