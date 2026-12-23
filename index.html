@@ -195,7 +195,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold text-slate-600 block mb-1">Kategori Dinas</label>
-            <select id="absenKategoriSelect" class="input-box font-semibold text-xs">
+            <select id="absenKategoriSelect" onchange="updateAbsenButtonsUI()" class="input-box font-semibold text-xs">
               <option value="Reguler">Reguler</option>
               <option value="Siaga Backup (SB)">Siaga Backup (SB)</option>
               <option value="Lembur">Lembur</option>
@@ -216,17 +216,18 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3 pt-1">
-          <button onclick="startAbsenFlow('IN')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-emerald-600/25 transition flex flex-col items-center justify-center gap-1">
-            <i class="fa-solid fa-camera text-xl"></i>
-            <span class="text-xs font-black tracking-wide">ABSEN MASUK</span>
-            <span class="text-[9px] text-emerald-100">Live Selfie + GPS</span>
+          <button id="btnAbsenIn" type="button" onclick="startAbsenFlow('IN')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-emerald-600/25 transition flex flex-col items-center justify-center gap-1">
+            <i id="iconAbsenIn" class="fa-solid fa-camera text-xl"></i>
+            <span id="labelAbsenIn" class="text-xs font-black tracking-wide">ABSEN MASUK</span>
+            <span id="subAbsenIn" class="text-[9px] text-emerald-100">Live Selfie + GPS</span>
           </button>
-          <button onclick="startAbsenFlow('OUT')" class="bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-red-600/25 transition flex flex-col items-center justify-center gap-1">
-            <i class="fa-solid fa-person-walking-arrow-right text-xl"></i>
-            <span class="text-xs font-black tracking-wide">ABSEN PULANG</span>
-            <span class="text-[9px] text-red-100">Live Selfie + GPS</span>
+          <button id="btnAbsenOut" type="button" onclick="startAbsenFlow('OUT')" class="bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-red-600/25 transition flex flex-col items-center justify-center gap-1">
+            <i id="iconAbsenOut" class="fa-solid fa-person-walking-arrow-right text-xl"></i>
+            <span id="labelAbsenOut" class="text-xs font-black tracking-wide">ABSEN PULANG</span>
+            <span id="subAbsenOut" class="text-[9px] text-red-100">Live Selfie + GPS</span>
           </button>
         </div>
+        <div id="absenLockNotice" class="hidden text-[10.5px] font-semibold px-3 py-2 rounded-xl border text-center"></div>
       </div>
     </section>
 
@@ -826,7 +827,7 @@
     </div>
   </div>
   <div class="p-5 bg-zinc-950 flex items-center justify-center border-t border-zinc-800 pb-safe">
-    <button onclick="captureLivePhoto()" class="w-16 h-16 rounded-full bg-white border-4 border-red-600 shadow-lg active:scale-90 transition flex items-center justify-center">
+    <button id="btnCapturePhoto" type="button" onclick="captureLivePhoto()" class="w-16 h-16 rounded-full bg-white border-4 border-red-600 shadow-lg active:scale-90 transition flex items-center justify-center">
       <span class="w-12 h-12 rounded-full bg-red-600"></span>
     </button>
   </div>
@@ -941,7 +942,11 @@ const STATE = {
   cameraLabel: 'LIVE',
   cameraStream: null,
   html5Qr: null,
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+  absenStatusReady: false,
+  isSubmittingAbsen: false,
+  isCapturingPhoto: false,
+  myTodayLogs: []
 };
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -1211,6 +1216,11 @@ function onUserLoggedIn() {
   const isAdminOrKorlap = (roleUp === 'ADMIN' || roleUp === 'KORLAP' || roleUp === 'CHIEF');
   document.getElementById('nav-admin').classList.toggle('hidden', !isAdminOrKorlap);
 
+  STATE.absenStatusReady = false;
+  STATE.isSubmittingAbsen = false;
+  STATE.myTodayLogs = [];
+  STATE.dashboard.myStatus = null;
+  updateAbsenButtonsUI();
   applyUserSiteDefaults();
   autoSelectDefaultShift();
   switchTab('absensi');
@@ -1248,6 +1258,10 @@ function logoutUser() {
   localStorage.removeItem('G515_SESSION');
   STATE.user = null;
   STATE.userPin = null;
+  STATE.absenStatusReady = false;
+  STATE.isSubmittingAbsen = false;
+  STATE.myTodayLogs = [];
+  STATE.dashboard.myStatus = null;
   document.getElementById('guestCard').classList.remove('hidden');
   document.getElementById('bottomNav').classList.add('hidden');
   document.getElementById('userBanner').classList.add('hidden');
@@ -1357,7 +1371,7 @@ function updateGpsDistanceUI() {
   if (!site) return;
 
   const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
-  const maxR = parseFloat(site.Radius_Meter) || 1000;
+  const maxR = parseFloat(String(site.Radius_Meter || 1000).replace(/,/g, '')) || 1000;
   distBadge.textContent = `${dist} m`;
 
   if (dist <= maxR) {
@@ -1422,6 +1436,7 @@ function closeCameraModal() {
 }
 
 function captureLivePhoto() {
+  if (STATE.isCapturingPhoto) return;
   const video = document.getElementById('cameraVideo');
   const canvas = document.getElementById('cameraCanvas');
   if (!video.videoWidth) return showToast('Kamera belum siap.', 'error');
@@ -1463,6 +1478,7 @@ function captureLivePhoto() {
   ctx.font = `600 ${f2}px monospace`;
   ctx.fillText(`${nowStr} • GPS: ${gpsStr}`, padX, h - barH + f1 + (f2 * 2) + 26);
 
+  STATE.isCapturingPhoto = true;
   const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
   closeCameraModal();
 
@@ -1471,6 +1487,7 @@ function captureLivePhoto() {
   } else {
     setCapturedPhoto(STATE.cameraTarget, dataUrl);
   }
+  setTimeout(() => { STATE.isCapturingPhoto = false; }, 600);
 }
 
 function setCapturedPhoto(key, dataUrl) {
@@ -1489,8 +1506,132 @@ function clearCapturedPhoto(key) {
   if (wrap) wrap.classList.add('hidden');
 }
 
+function getAbsenLockState() {
+  if (STATE.isSubmittingAbsen) {
+    return { inLocked: true, outLocked: true, inLabel: 'MEMPROSES...', outLabel: 'MEMPROSES...', notice: 'Sedang mengirim data absensi ke server, mohon tunggu...', tone: 'amber' };
+  }
+  if (!STATE.absenStatusReady) {
+    return { inLocked: true, outLocked: true, inLabel: 'MEMERIKSA...', outLabel: 'MEMERIKSA...', notice: 'Memeriksa status absensi terakhir dari server...', tone: 'slate' };
+  }
+  const my = STATE.dashboard.myStatus;
+  const katDipilih = document.getElementById('absenKategoriSelect')?.value || 'Reguler';
+  const hasClockIn = !!(my && my.Clock_In && my.Clock_In !== '-');
+  const hasClockOut = !!(my && my.Clock_Out && my.Clock_Out !== '-');
+
+  if (hasClockIn && !hasClockOut) {
+    return {
+      inLocked: true,
+      outLocked: false,
+      inLabel: 'SUDAH ABSEN MASUK',
+      inSub: `Tercatat ${my.Clock_In} WIB`,
+      outLabel: 'ABSEN PULANG',
+      outSub: 'Live Selfie + GPS',
+      notice: `Terkunci anti-dobel: Anda sedang ON DUTY (${my.Tanggal || 'Hari ini'} ${my.Clock_In} WIB). Silakan klik Absen Pulang saat selesai dinas.`,
+      tone: 'emerald'
+    };
+  }
+
+  if (hasClockIn && hasClockOut) {
+    const todayLogs = (STATE.myTodayLogs && STATE.myTodayLogs.length) ? STATE.myTodayLogs : [my];
+    const sameKatDone = todayLogs.some(r => String(r.Kategori || 'Reguler').toUpperCase() === String(katDipilih).toUpperCase());
+    if (katDipilih === 'Reguler' || sameKatDone) {
+      return {
+        inLocked: true,
+        outLocked: true,
+        inLabel: 'ABSEN HARI INI SELESAI',
+        inSub: `${my.Clock_In} - ${my.Clock_Out}`,
+        outLabel: 'SUDAH ABSEN PULANG',
+        outSub: `Pulang ${my.Clock_Out} WIB`,
+        notice: `Absensi ${katDipilih} hari ini sudah lengkap (${my.Clock_In} – ${my.Clock_Out} WIB). Ubah Kategori Dinas ke Lembur / Siaga Backup (SB) jika ada tugas tambahan.`,
+        tone: 'blue'
+      };
+    }
+    return {
+      inLocked: false,
+      outLocked: true,
+      inLabel: 'ABSEN MASUK (TAMBAHAN)',
+      inSub: katDipilih,
+      outLabel: 'BELUM ABSEN MASUK',
+      outSub: 'Absen masuk dahulu',
+      notice: `Mode dinas tambahan (${katDipilih}) aktif. Tombol Absen Pulang terkunci sampai Anda melakukan Absen Masuk tambahan.`,
+      tone: 'amber'
+    };
+  }
+
+  return {
+    inLocked: false,
+    outLocked: true,
+    inLabel: 'ABSEN MASUK',
+    inSub: 'Live Selfie + GPS',
+    outLabel: 'ABSEN PULANG',
+    outSub: 'Terkunci sebelum Masuk',
+    notice: 'Silakan lakukan Absen Masuk terlebih dahulu. Tombol Absen Pulang otomatis aktif setelah Absen Masuk tercatat.',
+    tone: 'slate'
+  };
+}
+
+function updateAbsenButtonsUI() {
+  const btnIn = document.getElementById('btnAbsenIn');
+  const btnOut = document.getElementById('btnAbsenOut');
+  const noticeEl = document.getElementById('absenLockNotice');
+  if (!btnIn || !btnOut) return;
+
+  const st = getAbsenLockState();
+  btnIn.disabled = st.inLocked;
+  btnOut.disabled = st.outLocked;
+
+  if (st.inLocked) {
+    btnIn.className = 'bg-slate-200 text-slate-500 border border-slate-300 rounded-2xl py-3.5 px-3 cursor-not-allowed opacity-80 flex flex-col items-center justify-center gap-1';
+    document.getElementById('iconAbsenIn').className = 'fa-solid fa-lock text-lg';
+    document.getElementById('labelAbsenIn').textContent = st.inLabel || 'TERKUNCI';
+    document.getElementById('subAbsenIn').className = 'text-[9px] text-slate-400';
+    document.getElementById('subAbsenIn').textContent = st.inSub || 'Tidak bisa dobel absen';
+  } else {
+    btnIn.className = 'bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-emerald-600/25 transition flex flex-col items-center justify-center gap-1';
+    document.getElementById('iconAbsenIn').className = 'fa-solid fa-camera text-xl';
+    document.getElementById('labelAbsenIn').textContent = st.inLabel || 'ABSEN MASUK';
+    document.getElementById('subAbsenIn').className = 'text-[9px] text-emerald-100';
+    document.getElementById('subAbsenIn').textContent = st.inSub || 'Live Selfie + GPS';
+  }
+
+  if (st.outLocked) {
+    btnOut.className = 'bg-slate-200 text-slate-500 border border-slate-300 rounded-2xl py-3.5 px-3 cursor-not-allowed opacity-80 flex flex-col items-center justify-center gap-1';
+    document.getElementById('iconAbsenOut').className = 'fa-solid fa-lock text-lg';
+    document.getElementById('labelAbsenOut').textContent = st.outLabel || 'TERKUNCI';
+    document.getElementById('subAbsenOut').className = 'text-[9px] text-slate-400';
+    document.getElementById('subAbsenOut').textContent = st.outSub || 'Tidak bisa dobel absen';
+  } else {
+    btnOut.className = 'bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white rounded-2xl py-3.5 px-3 shadow-lg shadow-red-600/25 transition flex flex-col items-center justify-center gap-1';
+    document.getElementById('iconAbsenOut').className = 'fa-solid fa-person-walking-arrow-right text-xl';
+    document.getElementById('labelAbsenOut').textContent = st.outLabel || 'ABSEN PULANG';
+    document.getElementById('subAbsenOut').className = 'text-[9px] text-red-100';
+    document.getElementById('subAbsenOut').textContent = st.outSub || 'Live Selfie + GPS';
+  }
+
+  if (noticeEl) {
+    const toneMap = {
+      emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      blue: 'bg-blue-50 text-blue-800 border-blue-200',
+      amber: 'bg-amber-50 text-amber-800 border-amber-200',
+      slate: 'bg-slate-50 text-slate-600 border-slate-200'
+    };
+    noticeEl.className = `text-[10.5px] font-semibold px-3 py-2 rounded-xl border text-center ${toneMap[st.tone] || toneMap.slate}`;
+    noticeEl.textContent = st.notice || '';
+    noticeEl.classList.toggle('hidden', !st.notice);
+  }
+}
+
 function startAbsenFlow(tipe) {
   if (!STATE.user) return openLoginModal();
+  if (STATE.isSubmittingAbsen) return showToast('Absensi sedang diproses, mohon tunggu...', 'info');
+  const lock = getAbsenLockState();
+  if (tipe === 'IN' && lock.inLocked) {
+    return showToast(lock.notice || 'Tombol Absen Masuk terkunci untuk mencegah dobel absen.', 'error');
+  }
+  if (tipe === 'OUT' && lock.outLocked) {
+    return showToast(lock.notice || 'Tombol Absen Pulang terkunci.', 'error');
+  }
+
   const dinasLuar = document.getElementById('absenDinasLuar').checked;
   const ket = document.getElementById('absenKeterangan').value.trim();
 
@@ -1501,7 +1642,7 @@ function startAbsenFlow(tipe) {
   const site = getSiteObj(siteName);
   if (site && !dinasLuar) {
     const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
-    const maxR = parseFloat(site.Radius_Meter) || 1000;
+    const maxR = parseFloat(String(site.Radius_Meter || 1000).replace(/,/g, '')) || 1000;
     if (dist > maxR) {
       return showToast(`Posisi Anda ${dist}m dari ${siteName} (max ${maxR}m). Aktifkan Dinas Luar jika sedang BKO.`, 'error');
     }
@@ -1512,6 +1653,9 @@ function startAbsenFlow(tipe) {
 }
 
 async function executeAbsensiPost(tipe, fotoBase64) {
+  if (STATE.isSubmittingAbsen) return;
+  STATE.isSubmittingAbsen = true;
+  updateAbsenButtonsUI();
   showLoading(tipe === 'IN' ? 'Mengirim Absen Masuk...' : 'Mengirim Absen Pulang...');
   try {
     const u = STATE.user;
@@ -1535,11 +1679,17 @@ async function executeAbsensiPost(tipe, fotoBase64) {
     hideLoading();
     if (res.status === 'success') {
       showToast(res.message, 'success');
-      loadDashboard();
-    } else showToast(res.message || 'Absensi gagal.', 'error');
+      await loadDashboard();
+    } else {
+      showToast(res.message || 'Absensi gagal.', 'error');
+      await loadDashboard();
+    }
   } catch (err) {
     hideLoading();
     showToast('Error kirim absensi: ' + err.message, 'error');
+  } finally {
+    STATE.isSubmittingAbsen = false;
+    updateAbsenButtonsUI();
   }
 }
 
@@ -1598,7 +1748,7 @@ function processScannedBarcode(rawCode) {
   const site = getSiteObj(titik.Nama_Site);
   if (site && STATE.gps.lat) {
     const dist = calcDistanceMeters(STATE.gps.lat, STATE.gps.lng, parseFloat(site.Latitude), parseFloat(site.Longitude));
-    const maxR = parseFloat(site.Radius_Meter) || 1000;
+    const maxR = parseFloat(String(site.Radius_Meter || 1000).replace(/,/g, '')) || 1000;
     if (dist > maxR) return showToast(`GPS Anda di luar area ${titik.Nama_Site} (${dist}m). Patroli ditolak!`, 'error');
   } else if (!STATE.gps.lat) {
     return showToast('Sinyal GPS belum terdeteksi. Aktifkan GPS HP Anda.', 'error');
@@ -1873,6 +2023,8 @@ async function loadDashboard() {
     if (dash.status === 'success') {
       STATE.dashboard = dash;
       STATE.mutasiLogs = (mut && mut.data) ? mut.data : [];
+      STATE.myTodayLogs = dash.myTodayLogs || (dash.myStatus ? [dash.myStatus] : []);
+      STATE.absenStatusReady = true;
       updateTodayStatusUI(dash.myStatus);
       updateKpiUI(dash.summary);
       renderPatroliCheckpoints();
@@ -1892,6 +2044,7 @@ function updateTodayStatusUI(my) {
     badge.className = 'inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-zinc-800 text-zinc-300 border border-zinc-700';
     inEl.textContent = '--:--:--';
     outEl.textContent = '--:--:--';
+    updateAbsenButtonsUI();
     return;
   }
   inEl.textContent = my.Clock_In || '--:--:--';
@@ -1903,6 +2056,7 @@ function updateTodayStatusUI(my) {
     badge.textContent = 'ON DUTY';
     badge.className = 'inline-block mt-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
   }
+  updateAbsenButtonsUI();
 }
 
 function updateKpiUI(s) {
