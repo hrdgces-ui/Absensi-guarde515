@@ -1,4 +1,4 @@
-const CACHE_NAME = 'guarde515-pwa-v1.0';
+const CACHE_NAME = 'guarde515-pwa-v1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  // Never cache Apps Script API requests
   if (url.includes('script.google.com') || url.includes('script.googleusercontent.com') || event.request.method !== 'GET') {
     return;
   }
