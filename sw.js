@@ -1,4 +1,4 @@
-const CACHE_NAME = 'guarde515-pwa-v1.2';
+const CACHE_NAME = 'guarde515-pwa-v1.2-r1';
 const ASSETS = [
   './',
   './index.html',
