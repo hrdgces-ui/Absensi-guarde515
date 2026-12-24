@@ -680,43 +680,63 @@
         <div id="adminPersonelList" class="space-y-2"></div>
       </div>
 
-      <!-- ADMIN 5C: TAMBAH TITIK PATROLI BARU -->
-      <div id="admPanel-titik" class="adm-sub-panel hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-        <h3 class="text-xs font-black text-slate-800 uppercase border-b pb-2">Tambah Titik Patroli Baru</h3>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Kode Titik (Unik)</label>
-            <input type="text" id="newTitikKode" placeholder="G515-HRM-13" class="input-box uppercase font-mono" />
+      <!-- ADMIN 5C: TAMBAH, EDIT & HAPUS TITIK PATROLI -->
+      <div id="admPanel-titik" class="adm-sub-panel hidden space-y-3">
+        <div id="titikFormCard" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b pb-2">
+            <h3 id="titikFormTitle" class="text-xs font-black text-slate-800 uppercase">Tambah Titik Patroli Baru</h3>
+            <button id="btnCancelEditTitik" type="button" onclick="resetTitikForm()" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-lg">
+              <i class="fa-solid fa-xmark mr-1"></i>Batal Edit
+            </button>
+          </div>
+          <input type="hidden" id="titikFormMode" value="add" />
+          <input type="hidden" id="titikOriginalKode" value="" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Kode Titik (Unik)</label>
+              <input type="text" id="newTitikKode" placeholder="G515-HRM-13" class="input-box uppercase font-mono" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Urutan</label>
+              <input type="number" id="newTitikUrutan" value="13" class="input-box" />
+            </div>
           </div>
           <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Urutan</label>
-            <input type="number" id="newTitikUrutan" value="13" class="input-box" />
-          </div>
-        </div>
-        <div>
-          <label class="text-[11px] font-bold text-slate-600 block mb-1">Site Penempatan</label>
-          <select id="newTitikSite" class="input-box font-semibold"></select>
-        </div>
-        <div>
-          <label class="text-[11px] font-bold text-slate-600 block mb-1">Nama Area Patroli (Tampil di Stiker)</label>
-          <input type="text" id="newTitikNama" placeholder="Contoh: Ruang Farmasi & Gudang Obat" class="input-box" />
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Lantai / Area</label>
-            <input type="text" id="newTitikArea" placeholder="Lantai 1" class="input-box" />
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Site Penempatan</label>
+            <select id="newTitikSite" class="input-box font-semibold"></select>
           </div>
           <div>
-            <label class="text-[11px] font-bold text-slate-600 block mb-1">Wajib Foto Live?</label>
-            <select id="newTitikFoto" class="input-box font-semibold">
-              <option value="YA">YA</option>
-              <option value="TIDAK">TIDAK</option>
-            </select>
+            <label class="text-[11px] font-bold text-slate-600 block mb-1">Nama Area Patroli (Tampil di Stiker)</label>
+            <input type="text" id="newTitikNama" placeholder="Contoh: Ruang Farmasi & Gudang Obat" class="input-box" />
           </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Lantai / Area</label>
+              <input type="text" id="newTitikArea" placeholder="Lantai 1" class="input-box" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-600 block mb-1">Wajib Foto Live?</label>
+              <select id="newTitikFoto" class="input-box font-semibold">
+                <option value="YA">YA</option>
+                <option value="TIDAK">TIDAK</option>
+              </select>
+            </div>
+          </div>
+          <button id="btnSubmitTitik" type="button" onclick="submitNewTitik()" class="w-full bg-zinc-900 hover:bg-black text-amber-400 font-black text-xs py-3 rounded-xl shadow transition">
+            <i id="iconSubmitTitik" class="fa-solid fa-plus-circle mr-1.5"></i><span id="labelSubmitTitik">SIMPAN TITIK PATROLI</span>
+          </button>
         </div>
-        <button onclick="submitNewTitik()" class="w-full bg-zinc-900 text-amber-400 font-black text-xs py-3 rounded-xl">
-          <i class="fa-solid fa-plus-circle mr-1.5"></i>SIMPAN TITIK PATROLI
-        </button>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-black text-slate-800 uppercase">Daftar Titik Patroli Aktif</h3>
+              <p id="adminTitikCount" class="text-[10px] text-slate-500">Edit atau hapus titik patroli yang sudah ada</p>
+            </div>
+          </div>
+          <select id="adminTitikSiteFilter" onchange="renderAdminTitikList()" class="input-box font-semibold text-xs py-1.5"></select>
+          <div id="adminTitikList" class="space-y-2"></div>
+        </div>
       </div>
 
       <!-- ADMIN 5D: REKAP ABSENSI & CETAK BULANAN -->
@@ -772,7 +792,7 @@
       <span class="text-[10px] font-bold mt-0.5">Laporan</span>
       <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
     </button>
-    <button onclick="switchTab('monitor')" id="nav-monitor" class="nav-btn flex-1 flex flex-col items-center py-1 text-slate-400">
+    <button onclick="switchTab('monitor')" id="nav-monitor" class="nav-btn hidden flex-1 flex flex-col items-center py-1 text-slate-400">
       <i class="fa-solid fa-chart-line text-lg"></i>
       <span class="text-[10px] font-bold mt-0.5">Monitor</span>
       <span class="nav-indicator w-5 h-0.5 bg-red-600 rounded-full mt-0.5"></span>
@@ -1148,6 +1168,7 @@ function applyInitData(data) {
   renderPatroliCheckpoints();
   renderBarcodePreviewList();
   renderAdminPersonelList();
+  renderAdminTitikList();
 }
 
 function populateSiteDropdowns() {
@@ -1158,7 +1179,7 @@ function populateSiteDropdowns() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = siteOpts;
   });
-  ['patroliSiteFilter', 'monSiteFilter', 'barcodeSiteFilter', 'rekapSiteFilter'].forEach(id => {
+  ['patroliSiteFilter', 'monSiteFilter', 'barcodeSiteFilter', 'rekapSiteFilter', 'adminTitikSiteFilter'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = allPlusOpts;
   });
@@ -1271,8 +1292,8 @@ function onUserLoggedIn() {
   document.getElementById('bannerName').textContent = u.Nama_Lengkap;
   document.getElementById('bannerSite').textContent = u.Site_Penempatan;
 
-  const roleUp = String(u.Jabatan).toUpperCase();
-  const isAdminOrKorlap = (roleUp === 'ADMIN' || roleUp === 'KORLAP' || roleUp === 'CHIEF');
+  const isAdminOrKorlap = isAdminOrKorlapUser();
+  document.getElementById('nav-monitor').classList.toggle('hidden', !isAdminOrKorlap);
   document.getElementById('nav-admin').classList.toggle('hidden', !isAdminOrKorlap);
 
   STATE.absenStatusReady = false;
@@ -1298,7 +1319,7 @@ function applyUserSiteDefaults() {
     if (el && defaultSite) el.value = defaultSite;
   });
 
-  ['patroliSiteFilter', 'monSiteFilter', 'barcodeSiteFilter', 'rekapSiteFilter'].forEach(id => {
+  ['patroliSiteFilter', 'monSiteFilter', 'barcodeSiteFilter', 'rekapSiteFilter', 'adminTitikSiteFilter'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.value = isAllSite ? 'ALL SITE' : u.Site_Penempatan;
@@ -1309,8 +1330,11 @@ function applyUserSiteDefaults() {
     const regEl = document.getElementById('mutReguLama');
     if (regEl) regEl.value = u.Regu;
   }
+  const ntSite = document.getElementById('newTitikSite');
+  if (ntSite) ntSite.disabled = !isAllSite;
   updateGpsDistanceUI();
   renderPatroliCheckpoints();
+  renderAdminTitikList();
 }
 
 function logoutUser() {
@@ -1330,7 +1354,17 @@ function logoutUser() {
   document.getElementById('headerOnlineDot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
 }
 
+function isAdminOrKorlapUser() {
+  if (!STATE.user) return false;
+  const roleUp = String(STATE.user.Jabatan || '').trim().toUpperCase();
+  return roleUp === 'ADMIN' || roleUp === 'KORLAP' || roleUp === 'CHIEF';
+}
+
 function switchTab(tab) {
+  if ((tab === 'monitor' || tab === 'admin') && !isAdminOrKorlapUser()) {
+    showToast('Akses terbatas! Akun Anda hanya dapat mengakses Absensi, Patroli, dan Laporan.', 'error');
+    tab = 'absensi';
+  }
   document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
   const target = document.getElementById(`tab-${tab}`);
   if (target) target.classList.remove('hidden');
@@ -1341,7 +1375,7 @@ function switchTab(tab) {
 
   if (tab === 'patroli') renderPatroliCheckpoints();
   if (tab === 'monitor') loadDashboard();
-  if (tab === 'admin') { renderBarcodePreviewList(); renderAdminPersonelList(); }
+  if (tab === 'admin') { renderBarcodePreviewList(); renderAdminPersonelList(); renderAdminTitikList(); }
 }
 
 function switchLaporanSub(sub) {
@@ -1362,6 +1396,7 @@ function switchAdminSub(sub) {
   document.getElementById(`admSubBtn-${sub}`).className = 'adm-sub-btn bg-red-600 text-white text-[10px] font-extrabold py-2 rounded-xl';
   if (sub === 'barcode') renderBarcodePreviewList();
   if (sub === 'personel') renderAdminPersonelList();
+  if (sub === 'titik') renderAdminTitikList();
   if (sub === 'rekap') loadRekapTable();
 }
 
@@ -3129,32 +3164,150 @@ async function deletePersonel(id, nama) {
   initAppData();
 }
 
+function renderAdminTitikList() {
+  const el = document.getElementById('adminTitikList');
+  const cnt = document.getElementById('adminTitikCount');
+  if (!el) return;
+  const siteF = document.getElementById('adminTitikSiteFilter')?.value || 'ALL SITE';
+  const list = STATE.titikPatroli
+    .filter(t => siteF === 'ALL SITE' || t.Nama_Site === siteF)
+    .sort((a, b) => (String(a.Nama_Site).localeCompare(String(b.Nama_Site))) || (Number(a.Urutan) - Number(b.Urutan)));
+
+  if (cnt) cnt.textContent = `Total ${list.length} titik patroli aktif`;
+  if (!list.length) {
+    el.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada titik patroli untuk site ini.</p>`;
+    return;
+  }
+
+  el.innerHTML = list.map(t => `
+    <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-md bg-zinc-900 text-amber-400 text-[10px] font-black flex items-center justify-center shrink-0">${esc(t.Urutan)}</span>
+          <p class="text-xs font-black text-slate-900 truncate">${esc(t.Nama_Titik)}</p>
+        </div>
+        <p class="text-[10px] text-slate-500 mt-0.5 truncate">${esc(t.Kode_Barcode)} • ${esc(t.Lantai_Area)} • Foto: ${esc(t.Wajib_Foto)}</p>
+        <p class="text-[9.5px] text-slate-400 truncate">${esc(t.Nama_Site)}</p>
+      </div>
+      <div class="flex gap-1.5 shrink-0">
+        <button type="button" onclick="editTitikPatroli('${esc(t.Kode_Barcode)}')" title="Edit Titik Patroli" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-pen"></i></button>
+        <button type="button" onclick="deleteTitikPatroli('${esc(t.Kode_Barcode)}','${esc(t.Nama_Titik)}')" title="Hapus Titik Patroli" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-2.5 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function editTitikPatroli(kode) {
+  const t = STATE.titikPatroli.find(x => String(x.Kode_Barcode).trim().toUpperCase() === String(kode || '').trim().toUpperCase());
+  if (!t) return showToast('Data titik patroli tidak ditemukan.', 'error');
+
+  document.getElementById('titikFormMode').value = 'edit';
+  document.getElementById('titikOriginalKode').value = t.Kode_Barcode;
+  document.getElementById('titikFormTitle').textContent = `Edit Titik Patroli (${t.Kode_Barcode})`;
+  document.getElementById('btnCancelEditTitik').classList.remove('hidden');
+
+  document.getElementById('newTitikKode').value = t.Kode_Barcode;
+  document.getElementById('newTitikUrutan').value = Number(t.Urutan) || 1;
+  document.getElementById('newTitikSite').value = t.Nama_Site;
+  document.getElementById('newTitikNama').value = t.Nama_Titik;
+  document.getElementById('newTitikArea').value = (t.Lantai_Area && t.Lantai_Area !== '-') ? t.Lantai_Area : '';
+  document.getElementById('newTitikFoto').value = String(t.Wajib_Foto || 'YA').toUpperCase() === 'TIDAK' ? 'TIDAK' : 'YA';
+
+  const card = document.getElementById('titikFormCard');
+  if (card) {
+    card.className = 'bg-amber-50/40 rounded-2xl p-4 shadow-sm border-2 border-amber-400 space-y-3';
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const btn = document.getElementById('btnSubmitTitik');
+  if (btn) btn.className = 'w-full bg-red-600 hover:bg-red-700 text-white font-black text-xs py-3 rounded-xl shadow transition';
+  document.getElementById('iconSubmitTitik').className = 'fa-solid fa-floppy-disk mr-1.5';
+  document.getElementById('labelSubmitTitik').textContent = 'SIMPAN PERUBAHAN TITIK';
+}
+
+function resetTitikForm() {
+  document.getElementById('titikFormMode').value = 'add';
+  document.getElementById('titikOriginalKode').value = '';
+  document.getElementById('titikFormTitle').textContent = 'Tambah Titik Patroli Baru';
+  document.getElementById('btnCancelEditTitik').classList.add('hidden');
+
+  document.getElementById('newTitikKode').value = '';
+  document.getElementById('newTitikNama').value = '';
+  document.getElementById('newTitikArea').value = '';
+  document.getElementById('newTitikFoto').value = 'YA';
+
+  const siteVal = document.getElementById('newTitikSite').value;
+  const sameSite = STATE.titikPatroli.filter(t => t.Nama_Site === siteVal);
+  const nextUrutan = sameSite.length ? (Math.max(...sameSite.map(x => Number(x.Urutan) || 0)) + 1) : 1;
+  document.getElementById('newTitikUrutan').value = nextUrutan;
+
+  const card = document.getElementById('titikFormCard');
+  if (card) card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3';
+  const btn = document.getElementById('btnSubmitTitik');
+  if (btn) btn.className = 'w-full bg-zinc-900 hover:bg-black text-amber-400 font-black text-xs py-3 rounded-xl shadow transition';
+  document.getElementById('iconSubmitTitik').className = 'fa-solid fa-plus-circle mr-1.5';
+  document.getElementById('labelSubmitTitik').textContent = 'SIMPAN TITIK PATROLI';
+}
+
 async function submitNewTitik() {
+  const mode = document.getElementById('titikFormMode').value || 'add';
+  const originalKode = document.getElementById('titikOriginalKode').value.trim().toUpperCase();
   const kode = document.getElementById('newTitikKode').value.trim().toUpperCase();
   const nama = document.getElementById('newTitikNama').value.trim();
   if (!kode || !nama) return showToast('Kode Titik dan Nama Area wajib diisi.', 'error');
 
-  showLoading('Menambahkan titik patroli...');
-  const res = await apiPost({
-    action: 'manageTitik',
-    actor_id: STATE.user.ID_Personel,
-    actor_pin: STATE.userPin,
-    titik: {
-      Kode_Barcode: kode,
-      Nama_Site: document.getElementById('newTitikSite').value,
-      Urutan: Number(document.getElementById('newTitikUrutan').value) || 1,
-      Nama_Titik: nama,
-      Lantai_Area: document.getElementById('newTitikArea').value.trim() || '-',
-      Wajib_Foto: document.getElementById('newTitikFoto').value
-    }
-  });
-  hideLoading();
-  if (res.status === 'success') {
-    showToast(res.message, 'success');
-    document.getElementById('newTitikKode').value = '';
-    document.getElementById('newTitikNama').value = '';
-    initAppData();
-  } else showToast(res.message, 'error');
+  showLoading(mode === 'edit' ? 'Menyimpan perubahan titik patroli...' : 'Menambahkan titik patroli...');
+  try {
+    const res = await apiPost({
+      action: 'manageTitik',
+      actor_id: STATE.user.ID_Personel,
+      actor_pin: STATE.userPin,
+      mode,
+      original_kode: originalKode || kode,
+      titik: {
+        Kode_Barcode: kode,
+        Nama_Site: document.getElementById('newTitikSite').value,
+        Urutan: Number(document.getElementById('newTitikUrutan').value) || 1,
+        Nama_Titik: nama,
+        Lantai_Area: document.getElementById('newTitikArea').value.trim() || '-',
+        Wajib_Foto: document.getElementById('newTitikFoto').value
+      }
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      showToast(res.message, 'success');
+      resetTitikForm();
+      initAppData();
+    } else showToast(res.message || 'Gagal menyimpan titik patroli.', 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error simpan titik: ' + err.message, 'error');
+  }
+}
+
+async function deleteTitikPatroli(kode, nama) {
+  if (!confirm(`Hapus / non-aktifkan titik patroli "${nama}" (${kode})?`)) return;
+  showLoading('Menghapus titik patroli...');
+  try {
+    const res = await apiPost({
+      action: 'manageTitik',
+      actor_id: STATE.user.ID_Personel,
+      actor_pin: STATE.userPin,
+      mode: 'delete',
+      original_kode: kode,
+      titik: { Kode_Barcode: kode }
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      if (document.getElementById('titikOriginalKode').value.trim().toUpperCase() === String(kode).trim().toUpperCase()) {
+        resetTitikForm();
+      }
+      showToast(res.message || 'Titik patroli dihapus.', 'success');
+      initAppData();
+    } else showToast(res.message || 'Gagal menghapus titik patroli.', 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error hapus titik: ' + err.message, 'error');
+  }
 }
 
 async function loadRekapTable() {
