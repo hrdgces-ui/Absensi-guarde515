@@ -1020,7 +1020,9 @@ const STATE = {
   faceLoopTimer: null,
   faceDetectBusy: false,
   lastFaceResult: { ok: false, reason: 'loading', score: 0 },
-  lastFaceWarnAt: 0
+  lastFaceWarnAt: 0,
+  lastSessionCheckAt: 0,
+  sessionCheckInFlight: false
 };
 
 const FACE_MODEL_URLS = [
@@ -1035,6 +1037,17 @@ window.addEventListener('DOMContentLoaded', () => {
   registerServiceWorker();
   startGPSWatcher();
   initAppData();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && STATE.user) {
+      if (Date.now() - STATE.lastSessionCheckAt >= 15000) {
+        validateActiveSession(true);
+      }
+    }
+  });
+  window.addEventListener('online', () => {
+    if (STATE.user) validateActiveSession(true);
+  });
 });
 
 function setupLogoFallbacks() {
@@ -1131,6 +1144,7 @@ async function apiPost(payload) {
 }
 
 async function initAppData() {
+  const alreadyLoggedIn = !!STATE.user;
   try {
     const cached = JSON.parse(localStorage.getItem('G515_INIT_CACHE') || 'null');
     if (cached && cached.sites) applyInitData(cached);
@@ -1148,15 +1162,100 @@ async function initAppData() {
     showToast('Gagal sinkronisasi awal ke server. Cek koneksi internet.', 'error');
   }
 
+  if (alreadyLoggedIn) {
+    await validateActiveSession(true);
+    return;
+  }
+
+  // Validasi sesi tersimpan WAJIB ke server agar sesi lama otomatis logout jika PIN diganti / akun dinonaktifkan
   try {
     const saved = JSON.parse(localStorage.getItem('G515_SESSION') || 'null');
     if (saved && saved.user) {
-      const fresh = STATE.personel.find(p => p.ID_Personel === saved.user.ID_Personel);
-      STATE.user = fresh || saved.user;
-      STATE.userPin = saved.pin || '';
-      onUserLoggedIn();
+      if (!saved.pin) {
+        localStorage.removeItem('G515_SESSION');
+        return;
+      }
+      const syncEl = document.getElementById('syncStatusText');
+      if (syncEl) syncEl.textContent = 'Memverifikasi sesi akun tersimpan...';
+      try {
+        const res = await apiGet({ action: 'login', id: saved.user.ID_Personel, pin: saved.pin });
+        if (res.status === 'success' && res.user) {
+          STATE.user = res.user;
+          STATE.userPin = saved.pin;
+          STATE.lastSessionCheckAt = Date.now();
+          localStorage.setItem('G515_SESSION', JSON.stringify({ user: res.user, pin: saved.pin }));
+          onUserLoggedIn();
+        } else {
+          localStorage.removeItem('G515_SESSION');
+          if (syncEl) syncEl.textContent = 'Sesi berakhir. Silakan login ulang dengan PIN terbaru.';
+          showToast('Sesi lama berakhir! PIN telah diganti atau akun non-aktif. Silakan login ulang.', 'error');
+        }
+      } catch (netErr) {
+        if (syncEl) syncEl.textContent = 'Gagal verifikasi sesi (cek koneksi internet lalu muat ulang).';
+        showToast('Koneksi internet diperlukan untuk memverifikasi sesi akun Anda.', 'error');
+      }
     }
-  } catch (e) {}
+  } catch (e) {
+    localStorage.removeItem('G515_SESSION');
+  }
+}
+
+async function validateActiveSession(silent) {
+  if (!STATE.user) return false;
+  if (STATE.sessionCheckInFlight) return true;
+  if (!STATE.userPin) {
+    forceLogoutSession('Sesi tidak valid. Silakan login ulang dengan PIN Anda.');
+    return false;
+  }
+  STATE.sessionCheckInFlight = true;
+  try {
+    const res = await apiGet({ action: 'login', id: STATE.user.ID_Personel, pin: STATE.userPin });
+    if (res.status === 'success' && res.user) {
+      STATE.user = res.user;
+      STATE.lastSessionCheckAt = Date.now();
+      localStorage.setItem('G515_SESSION', JSON.stringify({ user: res.user, pin: STATE.userPin }));
+      document.getElementById('headerUserShort').textContent = res.user.Nama_Lengkap.split(' ')[0];
+      document.getElementById('bannerRole').textContent = res.user.Jabatan;
+      document.getElementById('bannerRegu').textContent = res.user.Regu;
+      document.getElementById('bannerName').textContent = res.user.Nama_Lengkap;
+      document.getElementById('bannerSite').textContent = res.user.Site_Penempatan;
+      const isAdminOrKorlap = isAdminOrKorlapUser();
+      document.getElementById('nav-monitor').classList.toggle('hidden', !isAdminOrKorlap);
+      document.getElementById('nav-admin').classList.toggle('hidden', !isAdminOrKorlap);
+      return true;
+    }
+    forceLogoutSession('Sesi Anda berakhir karena PIN telah diganti atau akun dinonaktifkan. Silakan login ulang.');
+    return false;
+  } catch (err) {
+    if (!silent) {
+      showToast('Gagal memverifikasi sesi ke server. Periksa koneksi internet Anda.', 'error');
+      return false;
+    }
+    return true;
+  } finally {
+    STATE.sessionCheckInFlight = false;
+  }
+}
+
+function forceLogoutSession(reason) {
+  closeCameraModal();
+  closeBarcodeScanner();
+  closePersonelModal();
+  localStorage.removeItem('G515_SESSION');
+  STATE.user = null;
+  STATE.userPin = null;
+  STATE.lastSessionCheckAt = 0;
+  STATE.absenStatusReady = false;
+  STATE.isSubmittingAbsen = false;
+  STATE.myTodayLogs = [];
+  STATE.dashboard.myStatus = null;
+  document.getElementById('guestCard').classList.remove('hidden');
+  document.getElementById('bottomNav').classList.add('hidden');
+  document.getElementById('userBanner').classList.add('hidden');
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById('headerUserShort').textContent = 'Login Akun';
+  document.getElementById('headerOnlineDot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+  if (reason) showToast(reason, 'error');
 }
 
 function applyInitData(data) {
@@ -1266,6 +1365,7 @@ async function verifyLoginPin() {
     if (res.status === 'success') {
       STATE.user = res.user;
       STATE.userPin = pin;
+      STATE.lastSessionCheckAt = Date.now();
       localStorage.setItem('G515_SESSION', JSON.stringify({ user: res.user, pin }));
       closeLoginModal();
       onUserLoggedIn();
@@ -1339,19 +1439,7 @@ function applyUserSiteDefaults() {
 
 function logoutUser() {
   if (!confirm('Keluar dari akun saat ini?')) return;
-  localStorage.removeItem('G515_SESSION');
-  STATE.user = null;
-  STATE.userPin = null;
-  STATE.absenStatusReady = false;
-  STATE.isSubmittingAbsen = false;
-  STATE.myTodayLogs = [];
-  STATE.dashboard.myStatus = null;
-  document.getElementById('guestCard').classList.remove('hidden');
-  document.getElementById('bottomNav').classList.add('hidden');
-  document.getElementById('userBanner').classList.add('hidden');
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-  document.getElementById('headerUserShort').textContent = 'Login Akun';
-  document.getElementById('headerOnlineDot').className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+  forceLogoutSession('');
 }
 
 function isAdminOrKorlapUser() {
@@ -2024,9 +2112,15 @@ function updateAbsenButtonsUI() {
   }
 }
 
-function startAbsenFlow(tipe) {
+async function startAbsenFlow(tipe) {
   if (!STATE.user) return openLoginModal();
   if (STATE.isSubmittingAbsen) return showToast('Absensi sedang diproses, mohon tunggu...', 'info');
+  if (Date.now() - STATE.lastSessionCheckAt >= 15000) {
+    showLoading('Memverifikasi sesi akun...');
+    const sessionOk = await validateActiveSession(false);
+    hideLoading();
+    if (!sessionOk) return;
+  }
   const lock = getAbsenLockState();
   if (tipe === 'IN' && lock.inLocked) {
     return showToast(lock.notice || 'Tombol Absen Masuk terkunci untuk mencegah dobel absen.', 'error');
@@ -2416,6 +2510,10 @@ async function submitIzin() {
 
 async function loadDashboard() {
   if (!STATE.user) return;
+  if (Date.now() - STATE.lastSessionCheckAt >= 30000) {
+    const ok = await validateActiveSession(true);
+    if (!ok) return;
+  }
   const site = document.getElementById('monSiteFilter').value || 'ALL SITE';
   const tanggal = document.getElementById('monDateFilter').value || getLocalDateStr();
   try {
@@ -2902,10 +3000,25 @@ async function printMonthlyReport(optSite, optMonth) {
         <td style="border:1px solid #94a3b8; padding:3px;">${esc(r.Catatan_Temuan)}</td>
       </tr>`).join('') || `<tr><td colspan="6" style="border:1px solid #94a3b8; padding:6px; text-align:center;">Belum ada log scan patroli periode ini.</td></tr>`;
 
-    const signAdmin = isHarum ? 'NURUL FAJRIAH SAING' : 'ADMIN SECURITY';
-    const signChief = isHarum ? 'YAYAT SUDRAJAT' : 'CHIEF SECURITY / KORLAP';
-    const signKabag = isHarum ? 'RULLI DWI SANTOSO, S.KOM' : 'KABAG UMUM RUMAH SAKIT';
-    const kabagTitle = isHarum ? 'Kabag Umum RS. Harum Sisma Medika' : `Kabag Umum ${site}`;
+    const isSukmul = site.toUpperCase().includes('SUKMUL');
+    const signAdmin = isHarum ? 'NURUL FAJRIAH SAING' : (isSukmul ? 'ALI EKA WAHYUDI' : 'ADMIN SECURITY');
+    const signChief = isHarum ? 'YAYAT SUDRAJAT' : (isSukmul ? 'Ir. JUWARI' : 'CHIEF SECURITY / KORLAP');
+    const signKabag = isHarum ? 'RULLI DWI SANTOSO, S.KOM' : (isSukmul ? 'IMAN SALEH TARIHORAN, S.M' : 'KABAG UMUM RUMAH SAKIT');
+    const kabagTitle = isHarum
+      ? 'Kabag Umum RS. Harum Sisma Medika'
+      : (isSukmul ? 'Kabag Penunjang RS. Sukmul Sisma Medika' : `Kabag Umum ${site}`);
+    const signGridHtml = isSukmul
+      ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:14mm 10mm; text-align:center; font-size:10px;">
+            <div><p>Dibuat Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signAdmin)}</p><p style="margin:2px 0;">Admin Security</p></div>
+            <div><p>Diketahui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signChief)}</p><p style="margin:2px 0;">Direktur PT. Security Intelligence Service</p></div>
+            <div style="grid-column:span 2;"><p>Disetujui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signKabag)}</p><p style="margin:2px 0;">${esc(kabagTitle)}</p></div>
+          </div>`
+      : `<div style="display:grid; grid-template-columns:1fr 1fr; gap:14mm 10mm; text-align:center; font-size:10px;">
+            <div><p>Dibuat Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signAdmin)}</p><p style="margin:2px 0;">Admin Security</p></div>
+            <div><p>Diketahui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signChief)}</p><p style="margin:2px 0;">Chief Security / Korlap</p></div>
+            <div><p>Mengetahui,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">Ir. JUWARI</p><p style="margin:2px 0;">Direktur PT. Security Intelligence Service</p></div>
+            <div><p>Disetujui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signKabag)}</p><p style="margin:2px 0;">${esc(kabagTitle)}</p></div>
+          </div>`;
 
     const printEl = document.getElementById('printArea');
     printEl.innerHTML = `
@@ -3012,12 +3125,7 @@ async function printMonthlyReport(optSite, optMonth) {
           <p style="text-align:justify; margin-bottom:14px;">Demikian Laporan Bulanan Security PT. Security Intelligence Service (Guarde 515) di unit tugas <b>${esc(site)}</b> periode <b>${periodeLabel}</b> ini kami sampaikan. Situasi dan kondisi operasional secara umum berjalan aman, lancar, dan kondusif.</p>
 
           <p style="text-align:center; font-weight:700; margin-bottom:10px;">Jakarta, ${lastDay} ${periodeLabel}<br/>PT. Security Intelligence Service</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14mm 10mm; text-align:center; font-size:10px;">
-            <div><p>Dibuat Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signAdmin)}</p><p style="margin:2px 0;">Admin Security</p></div>
-            <div><p>Diketahui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signChief)}</p><p style="margin:2px 0;">Chief Security / Korlap</p></div>
-            <div><p>Mengetahui,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">Ir. JUWARI</p><p style="margin:2px 0;">Direktur PT. Security Intelligence Service</p></div>
-            <div><p>Disetujui Oleh,</p><br/><br/><br/><p style="font-weight:900; text-decoration:underline; margin:0;">${esc(signKabag)}</p><p style="margin:2px 0;">${esc(kabagTitle)}</p></div>
-          </div>
+          ${signGridHtml}
         </div>
       </div>
     `;
