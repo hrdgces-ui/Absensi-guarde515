@@ -316,12 +316,9 @@
         </div>
 
         <div>
-          <label class="text-[11px] font-bold text-slate-600 block mb-1">Foto Live Area (Wajib Kamera Langsung)</label>
-          <div id="patroliPhotoPreviewWrap" class="hidden relative mb-2 rounded-xl overflow-hidden border border-slate-200">
-            <img id="patroliPhotoPreview" class="w-full h-44 object-cover" />
-            <button onclick="clearCapturedPhoto('patroli')" class="absolute top-2 right-2 bg-red-600 text-white w-7 h-7 rounded-full text-xs shadow"><i class="fa-solid fa-trash"></i></button>
-          </div>
-          <button onclick="openCameraFor('patroli', 'environment', 'PATROLI')" class="w-full border-2 border-dashed border-slate-300 hover:border-red-500 rounded-xl py-3 text-xs font-bold text-slate-600 flex items-center justify-center gap-2 bg-slate-50">
+          <label class="text-[11px] font-bold text-slate-600 block mb-1">Foto Live Area (Wajib Kamera Langsung • Tanpa Batas)</label>
+          <div id="patroliPhotoGallery" class="hidden grid grid-cols-2 gap-2 mb-2"></div>
+          <button type="button" onclick="openCameraFor('patroli', 'environment', 'PATROLI')" class="w-full border-2 border-dashed border-slate-300 hover:border-red-500 rounded-xl py-3 text-xs font-bold text-slate-600 flex items-center justify-center gap-2 bg-slate-50">
             <i class="fa-solid fa-camera text-red-600"></i>
             <span id="patroliPhotoBtnLabel">Ambil Foto Live Titik Patroli</span>
           </button>
@@ -2132,7 +2129,47 @@ async function captureLivePhoto() {
   }
 }
 
+function renderPatroliPhotoGallery() {
+  if (!Array.isArray(STATE.patroliPhotos)) STATE.patroliPhotos = [];
+  const gal = document.getElementById('patroliPhotoGallery');
+  const lbl = document.getElementById('patroliPhotoBtnLabel');
+  if (gal) {
+    if (STATE.patroliPhotos.length === 0) {
+      gal.innerHTML = '';
+      gal.classList.add('hidden');
+    } else {
+      gal.classList.remove('hidden');
+      gal.innerHTML = STATE.patroliPhotos.map((src, idx) => `
+        <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+          <img src="${src}" class="w-full h-28 object-cover" />
+          <span class="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">Foto ${idx + 1}</span>
+          <button type="button" onclick="removePatroliPhoto(${idx})" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-[10px] shadow flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      `).join('');
+    }
+  }
+  if (lbl) {
+    lbl.textContent = STATE.patroliPhotos.length === 0
+      ? 'Ambil Foto Live Titik Patroli'
+      : `+ Tambah Foto Patroli (${STATE.patroliPhotos.length} foto terlampir)`;
+  }
+}
+
+function removePatroliPhoto(idx) {
+  if (!Array.isArray(STATE.patroliPhotos)) STATE.patroliPhotos = [];
+  STATE.patroliPhotos.splice(idx, 1);
+  STATE.photos.patroli = STATE.patroliPhotos[0] || null;
+  renderPatroliPhotoGallery();
+}
+
 function setCapturedPhoto(key, dataUrl) {
+  if (key === 'patroli') {
+    if (!Array.isArray(STATE.patroliPhotos)) STATE.patroliPhotos = [];
+    STATE.patroliPhotos.push(dataUrl);
+    STATE.photos.patroli = STATE.patroliPhotos[0] || null;
+    renderPatroliPhotoGallery();
+    return;
+  }
   STATE.photos[key] = dataUrl;
   const wrap = document.getElementById(`${key}PhotoPreviewWrap`);
   const img = document.getElementById(`${key}PhotoPreview`);
@@ -2143,6 +2180,12 @@ function setCapturedPhoto(key, dataUrl) {
 }
 
 function clearCapturedPhoto(key) {
+  if (key === 'patroli') {
+    STATE.patroliPhotos = [];
+    STATE.photos.patroli = null;
+    renderPatroliPhotoGallery();
+    return;
+  }
   STATE.photos[key] = null;
   const wrap = document.getElementById(`${key}PhotoPreviewWrap`);
   if (wrap) wrap.classList.add('hidden');
@@ -2455,13 +2498,31 @@ async function submitPatroli() {
   if (!STATE.scannedTitik) return;
   const t = STATE.scannedTitik;
   const catatan = document.getElementById('patroliCatatan').value.trim();
+  const photos = Array.isArray(STATE.patroliPhotos) ? STATE.patroliPhotos : (STATE.photos.patroli ? [STATE.photos.patroli] : []);
 
   if (STATE.patroliKondisi === 'Ada Temuan' && !catatan) return showToast('Wajib isi catatan detail jika Ada Temuan!', 'error');
-  if (String(t.Wajib_Foto).toUpperCase() === 'YA' && !STATE.photos.patroli) return showToast('Titik ini wajib melampirkan Foto Live!', 'error');
+  if (String(t.Wajib_Foto).toUpperCase() === 'YA' && photos.length === 0) return showToast('Titik ini wajib melampirkan minimal 1 Foto Live!', 'error');
 
-  showLoading('Mengirim log patroli...');
   try {
     const u = STATE.user;
+    const uploadedUrls = [];
+    for (let i = 0; i < photos.length; i++) {
+      showLoading(`Mengunggah foto ${i + 1}/${photos.length}...`);
+      const upRes = await apiPost({
+        action: 'uploadFotoPatroli',
+        kode_barcode: t.Kode_Barcode,
+        id_personel: u.ID_Personel,
+        index: i + 1,
+        fotoBase64: photos[i]
+      });
+      if (upRes.status !== 'success' || !upRes.url) {
+        hideLoading();
+        return showToast(upRes.message || `Gagal mengunggah foto ke-${i + 1}.`, 'error');
+      }
+      uploadedUrls.push(upRes.url);
+    }
+
+    showLoading('Menyimpan laporan patroli...');
     const res = await apiPost({
       action: 'patroli',
       kode_barcode: t.Kode_Barcode,
@@ -2473,7 +2534,7 @@ async function submitPatroli() {
       nama: u.Nama_Lengkap,
       status_kondisi: STATE.patroliKondisi,
       catatan: catatan || 'Situasi aman terkendali',
-      fotoBase64: STATE.photos.patroli,
+      fotoUrls: uploadedUrls,
       ...getClientSecurityParams()
     });
     hideLoading();
@@ -2788,7 +2849,12 @@ function renderMonitorFeed() {
         </div>
         <p class="text-[11px] text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">${esc(r.Catatan_Temuan)}</p>
         <div class="flex items-center justify-between pt-1">
-          ${r.Foto_Live && r.Foto_Live !== '-' ? `<a href="${esc(r.Foto_Live)}" target="_blank" class="text-[10px] text-blue-600 font-bold underline"><i class="fa-solid fa-camera mr-1"></i>Lihat Foto Live</a>` : '<span></span>'}
+          ${(() => {
+            const urls = String(r.Foto_Live || '').split(/[\n,]+/).map(s => s.trim()).filter(s => s && s !== '-');
+            if (urls.length === 0) return '<span></span>';
+            if (urls.length === 1) return `<a href="${esc(urls[0])}" target="_blank" class="text-[10px] text-blue-600 font-bold underline"><i class="fa-solid fa-camera mr-1"></i>Lihat Foto Live</a>`;
+            return `<div class="flex flex-wrap gap-2">${urls.map((u, idx) => `<a href="${esc(u)}" target="_blank" class="text-[10px] text-blue-600 font-bold underline"><i class="fa-solid fa-camera mr-1"></i>Foto ${idx + 1}</a>`).join('')}</div>`;
+          })()}
           ${r.Status_Tindak_Lanjut === 'OPEN' && isSupervisor
             ? `<button onclick="closePatroliTemuan('${esc(r.ID_Patroli)}')" class="bg-zinc-900 text-amber-400 text-[10px] font-bold px-2.5 py-1 rounded-lg">Tutup Temuan</button>`
             : `<span class="text-[9px] font-bold text-slate-400">${esc(r.Status_Tindak_Lanjut)}</span>`}
