@@ -82,7 +82,7 @@
         <p class="text-[8.5px] font-bold tracking-[0.18em] text-amber-400 uppercase leading-none">SAFETY &amp; SECURITY</p>
         <div class="flex items-center gap-1.5 mt-1">
           <h1 class="text-[16px] font-black tracking-wider text-white leading-none">GUARDE 515</h1>
-          <span class="bg-red-600 text-white text-[8.5px] font-extrabold px-1.5 py-0.5 rounded leading-none">V1.2</span>
+          <span class="bg-red-600 text-white text-[8.5px] font-extrabold px-1.5 py-0.5 rounded leading-none">V1.3</span>
         </div>
       </div>
     </div>
@@ -189,6 +189,11 @@
         <div id="gpsStatusPill" class="px-3 py-2 rounded-xl text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-between">
           <span>Menunggu koordinat GPS...</span>
           <span id="gpsDistanceBadge" class="font-mono">- m</span>
+        </div>
+
+        <div id="securityModeBar" class="px-3 py-1.5 rounded-xl text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-between gap-2">
+          <span id="securityModeText" class="truncate"><i class="fa-solid fa-globe mr-1 text-slate-500"></i>Mode Browser (PWA)</span>
+          <span id="securityDeviceBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[140px]">-</span>
         </div>
       </div>
 
@@ -967,6 +972,14 @@
       <label class="text-[10px] font-bold text-slate-600">Site Penempatan</label>
       <select id="persSite" onchange="onPersSiteChange()" class="input-box font-semibold"></select>
     </div>
+    <div>
+      <label class="text-[10px] font-bold text-slate-600">Mode Akses Perangkat (Anti-Fake GPS)</label>
+      <select id="persModeAkses" class="input-box font-semibold text-xs">
+        <option value="TRANSISI">TRANSISI (APK + Browser sementara)</option>
+        <option value="WAJIB_APK">WAJIB_APK (Wajib APK + Kunci HP)</option>
+        <option value="APK_DAN_WEB">APK_DAN_WEB (Khusus Admin / Korlap)</option>
+      </select>
+    </div>
     <div class="grid grid-cols-2 gap-2">
       <div>
         <label class="text-[10px] font-bold text-slate-600">No. HP / WA</label>
@@ -1000,7 +1013,9 @@ const STATE = {
   user: null,
   userPin: null,
   selectedLoginUser: null,
-  gps: { lat: null, lng: null, acc: null },
+  gps: { lat: null, lng: null, acc: null, isMock: false, provider: '' },
+  device: { client: 'WEB', id: '', label: 'Web Browser' },
+  nativeGpsTimer: null,
   dashboard: { absensi: [], patroli: [], kegiatan: [], izinPending: [], summary: {}, myStatus: null },
   mutasiLogs: [],
   currentMonitorFeed: 'absensi',
@@ -1037,10 +1052,117 @@ const FACE_MODEL_URLS = [
   'https://unpkg.com/@vladmandic/face-api@1.7.14/model'
 ];
 
-window.addEventListener('DOMContentLoaded', () => {
+function isNativeApk() {
+  return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+}
+
+function getGuardePlugin() {
+  return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GuardeSecurity)
+    ? window.Capacitor.Plugins.GuardeSecurity
+    : null;
+}
+
+function updateSecurityBadgeUI() {
+  const bar = document.getElementById('securityModeBar');
+  const txt = document.getElementById('securityModeText');
+  const dev = document.getElementById('securityDeviceBadge');
+  if (!bar || !txt || !dev) return;
+
+  if (STATE.gps.isMock) {
+    bar.className = 'px-3 py-1.5 rounded-xl text-[10px] font-extrabold bg-red-600 text-white border border-red-700 flex items-center justify-between gap-2 animate-pulse';
+    txt.innerHTML = '<i class="fa-solid fa-ban mr-1"></i>FAKE GPS / MOCK LOCATION TERDETEKSI!';
+    dev.className = 'font-mono text-[9px] text-red-100 truncate max-w-[130px]';
+    dev.textContent = 'BLOKIR AKTIF';
+    return;
+  }
+
+  if (isNativeApk()) {
+    bar.className = 'px-3 py-1.5 rounded-xl text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-between gap-2';
+    txt.innerHTML = '<i class="fa-solid fa-shield-halved mr-1 text-emerald-600"></i>APK NATIVE • Anti-Fake GPS &amp; Kunci HP';
+    dev.className = 'font-mono text-[9px] text-emerald-700 truncate max-w-[135px]';
+    dev.textContent = STATE.device.label || 'Android';
+  } else {
+    bar.className = 'px-3 py-1.5 rounded-xl text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-between gap-2';
+    txt.innerHTML = '<i class="fa-solid fa-globe mr-1 text-slate-500"></i>Mode Browser (Web / PWA)';
+    dev.className = 'font-mono text-[9px] text-slate-400 truncate max-w-[135px]';
+    dev.textContent = 'Browser';
+  }
+}
+
+async function initNativeDeviceInfo() {
+  if (!isNativeApk()) {
+    STATE.device = { client: 'WEB', id: '', label: 'Web Browser' };
+    updateSecurityBadgeUI();
+    return STATE.device;
+  }
+  STATE.device.client = 'APK';
+  const plugin = getGuardePlugin();
+  if (plugin) {
+    try {
+      const info = await plugin.getDeviceInfo();
+      if (info && info.deviceId) {
+        STATE.device = {
+          client: 'APK',
+          id: String(info.deviceId),
+          label: String(info.label || info.model || 'Android Device')
+        };
+      }
+    } catch (e) {
+      console.warn('getDeviceInfo error:', e);
+    }
+    try {
+      if (typeof plugin.ensurePermissions === 'function') {
+        await plugin.ensurePermissions();
+      }
+    } catch (e) {}
+  }
+  updateSecurityBadgeUI();
+  return STATE.device;
+}
+
+function getClientSecurityParams() {
+  return {
+    client: isNativeApk() ? 'APK' : 'WEB',
+    device_id: STATE.device.id || '',
+    device_info: STATE.device.label || 'Web Browser',
+    is_mock: STATE.gps.isMock ? 'true' : 'false'
+  };
+}
+
+async function fetchNativeSecureLocation(showErrorToast) {
+  const plugin = getGuardePlugin();
+  if (!isNativeApk() || !plugin) return null;
+  try {
+    const res = await plugin.getSecureLocation();
+    if (res && typeof res.lat === 'number' && typeof res.lng === 'number') {
+      STATE.gps = {
+        lat: res.lat,
+        lng: res.lng,
+        acc: Math.round(res.accuracy || 0),
+        isMock: !!res.isMock,
+        provider: res.provider || 'native'
+      };
+      updateGpsDistanceUI();
+      updateSecurityBadgeUI();
+      if (STATE.gps.isMock && showErrorToast) {
+        try { if (navigator.vibrate) navigator.vibrate([250, 80, 250]); } catch (e) {}
+        showToast('DITOLAK! Fake GPS / Mock Location terdeteksi aktif. Matikan aplikasi lokasi palsu terlebih dahulu!', 'error');
+      }
+      return STATE.gps;
+    }
+  } catch (err) {
+    if (showErrorToast) {
+      showToast('GPS Native: ' + (err && err.message ? err.message : 'Aktifkan GPS & izin lokasi.'), 'error');
+    }
+  }
+  return null;
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
   setupLogoFallbacks();
   startLiveClock();
   setDefaultDates();
+  await initNativeDeviceInfo();
   registerServiceWorker();
   startGPSWatcher();
   initAppData();
@@ -1065,6 +1187,7 @@ function setupLogoFallbacks() {
 }
 
 function registerServiceWorker() {
+  if (isNativeApk()) return;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -1185,7 +1308,7 @@ async function initAppData() {
       const syncEl = document.getElementById('syncStatusText');
       if (syncEl) syncEl.textContent = 'Memverifikasi sesi akun tersimpan...';
       try {
-        const res = await apiGet({ action: 'login', id: saved.user.ID_Personel, pin: saved.pin });
+        const res = await apiGet({ action: 'login', id: saved.user.ID_Personel, pin: saved.pin, ...getClientSecurityParams() });
         if (res.status === 'success' && res.user) {
           STATE.user = res.user;
           STATE.userPin = saved.pin;
@@ -1195,7 +1318,7 @@ async function initAppData() {
         } else {
           localStorage.removeItem('G515_SESSION');
           if (syncEl) syncEl.textContent = 'Sesi berakhir. Silakan login ulang dengan PIN terbaru.';
-          showToast('Sesi lama berakhir! PIN telah diganti atau akun non-aktif. Silakan login ulang.', 'error');
+          showToast(res.message || 'Sesi lama berakhir! Silakan login ulang.', 'error');
         }
       } catch (netErr) {
         if (syncEl) syncEl.textContent = 'Gagal verifikasi sesi (cek koneksi internet lalu muat ulang).';
@@ -1216,7 +1339,7 @@ async function validateActiveSession(silent) {
   }
   STATE.sessionCheckInFlight = true;
   try {
-    const res = await apiGet({ action: 'login', id: STATE.user.ID_Personel, pin: STATE.userPin });
+    const res = await apiGet({ action: 'login', id: STATE.user.ID_Personel, pin: STATE.userPin, ...getClientSecurityParams() });
     if (res.status === 'success' && res.user) {
       STATE.user = res.user;
       STATE.lastSessionCheckAt = Date.now();
@@ -1231,7 +1354,7 @@ async function validateActiveSession(silent) {
       document.getElementById('nav-admin').classList.toggle('hidden', !isAdminOrKorlap);
       return true;
     }
-    forceLogoutSession('Sesi Anda berakhir karena PIN telah diganti atau akun dinonaktifkan. Silakan login ulang.');
+    forceLogoutSession(res.message || 'Sesi Anda berakhir. Silakan login ulang.');
     return false;
   } catch (err) {
     if (!silent) {
@@ -1370,7 +1493,8 @@ async function verifyLoginPin() {
   if (!pin) return showToast('Masukkan PIN terlebih dahulu.', 'error');
   showLoading('Memverifikasi PIN...');
   try {
-    const res = await apiGet({ action: 'login', id: STATE.selectedLoginUser.ID_Personel, pin });
+    if (isNativeApk() && !STATE.device.id) await initNativeDeviceInfo();
+    const res = await apiGet({ action: 'login', id: STATE.selectedLoginUser.ID_Personel, pin, ...getClientSecurityParams() });
     hideLoading();
     if (res.status === 'success') {
       STATE.user = res.user;
@@ -1506,13 +1630,21 @@ function toggleLostFoundFields() {
 }
 
 function startGPSWatcher() {
+  if (isNativeApk() && getGuardePlugin()) {
+    fetchNativeSecureLocation(false);
+    if (STATE.nativeGpsTimer) clearInterval(STATE.nativeGpsTimer);
+    STATE.nativeGpsTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchNativeSecureLocation(false);
+    }, 12000);
+    return;
+  }
   if (!navigator.geolocation) {
     document.getElementById('gpsCoordText').textContent = 'Browser tidak mendukung GPS';
     return;
   }
   navigator.geolocation.watchPosition(
     (pos) => {
-      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy), isMock: false, provider: 'web' };
       updateGpsDistanceUI();
     },
     () => {
@@ -1525,11 +1657,16 @@ function startGPSWatcher() {
   );
 }
 
-function refreshGPS() {
+async function refreshGPS() {
   showToast('Memperbarui sinyal GPS...', 'info');
+  if (isNativeApk() && getGuardePlugin()) {
+    const loc = await fetchNativeSecureLocation(true);
+    if (loc && !loc.isMock) showToast('Koordinat GPS asli diperbarui.', 'success');
+    return;
+  }
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+      STATE.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy), isMock: false, provider: 'web' };
       updateGpsDistanceUI();
       showToast('Koordinat GPS diperbarui.', 'success');
     },
@@ -1567,7 +1704,11 @@ function updateGpsDistanceUI() {
   const maxR = parseFloat(String(site.Radius_Meter || 1000).replace(/,/g, '')) || 1000;
   distBadge.textContent = `${dist} m`;
 
-  if (dist <= maxR) {
+  if (STATE.gps.isMock) {
+    iconWrap.className = 'w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center';
+    pill.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold bg-red-600 text-white border border-red-700 flex items-center justify-between';
+    pill.firstElementChild.innerHTML = `<i class="fa-solid fa-ban mr-1"></i>FAKE GPS TERDETEKSI! Matikan lokasi palsu`;
+  } else if (dist <= maxR) {
     iconWrap.className = 'w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center';
     pill.className = 'px-3 py-2 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-between';
     pill.firstElementChild.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Dalam Radius ${esc(site.Kode_Site)} (Max ${maxR}m)`;
@@ -2143,7 +2284,14 @@ async function startAbsenFlow(tipe) {
   const ket = document.getElementById('absenKeterangan').value.trim();
 
   if (dinasLuar && !ket) return showToast('Isi keterangan tugas untuk mode Dinas Luar.', 'error');
+  if (isNativeApk() && getGuardePlugin()) {
+    showLoading('Memeriksa keaslian GPS & perangkat...');
+    await fetchNativeSecureLocation(true);
+    hideLoading();
+    if (STATE.gps.isMock) return;
+  }
   if (!STATE.gps.lat) return showToast('Koordinat GPS belum terdeteksi. Aktifkan lokasi & klik Refresh GPS.', 'error');
+  if (STATE.gps.isMock) return showToast('DITOLAK! Fake GPS / Mock Location terdeteksi aktif.', 'error');
 
   const siteName = document.getElementById('absenSiteSelect').value;
   const site = getSiteObj(siteName);
@@ -2180,7 +2328,8 @@ async function executeAbsensiPost(tipe, fotoBase64) {
       regu: u.Regu,
       shift: document.getElementById('absenShiftSelect').value,
       kategori: document.getElementById('absenKategoriSelect').value,
-      fotoBase64
+      fotoBase64,
+      ...getClientSecurityParams()
     };
     const res = await apiPost(payload);
     hideLoading();
@@ -2245,12 +2394,20 @@ function toggleManualBarcode() {
   document.getElementById('manualBarcodeBox').classList.toggle('hidden');
 }
 
-function processScannedBarcode(rawCode) {
+async function processScannedBarcode(rawCode) {
   const code = String(rawCode || '').trim().toUpperCase();
   if (!code) return showToast('Kode barcode kosong.', 'error');
 
   const titik = STATE.titikPatroli.find(t => String(t.Kode_Barcode).trim().toUpperCase() === code);
   if (!titik) return showToast(`Kode '${code}' tidak terdaftar di Master Titik Patroli.`, 'error');
+
+  if (isNativeApk() && getGuardePlugin()) {
+    showLoading('Memverifikasi keaslian GPS...');
+    await fetchNativeSecureLocation(true);
+    hideLoading();
+    if (STATE.gps.isMock) return;
+  }
+  if (STATE.gps.isMock) return showToast('Patroli ditolak! Matikan Fake GPS terlebih dahulu.', 'error');
 
   const site = getSiteObj(titik.Nama_Site);
   if (site && STATE.gps.lat) {
@@ -2316,7 +2473,8 @@ async function submitPatroli() {
       nama: u.Nama_Lengkap,
       status_kondisi: STATE.patroliKondisi,
       catatan: catatan || 'Situasi aman terkendali',
-      fotoBase64: STATE.photos.patroli
+      fotoBase64: STATE.photos.patroli,
+      ...getClientSecurityParams()
     });
     hideLoading();
     if (res.status === 'success') {
@@ -3159,16 +3317,28 @@ function renderAdminPersonelList() {
   el.innerHTML = STATE.personel.map(p => {
     const isTargetSuper = String(p.ID_Personel || '').trim().toUpperCase() === SUPER_ADMIN_ID;
     let actionHtml = '';
+    const hasBoundDev = !!(p.Device_ID && p.Device_ID !== '-');
+    const modeLabel = p.Mode_Akses || 'TRANSISI';
+    const modeCls = modeLabel === 'WAJIB_APK'
+      ? 'bg-red-100 text-red-700'
+      : (modeLabel === 'APK_DAN_WEB' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800');
+    const resetBtnHtml = (hasBoundDev && (!isTargetSuper || iAmSuper))
+      ? `<button onclick="resetPersonelDevice('${esc(p.ID_Personel)}','${esc(p.Nama_Lengkap)}')" title="Reset Kunci HP" class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-mobile-screen-button"></i></button>`
+      : '';
     if (isTargetSuper) {
       actionHtml = iAmSuper
-        ? `<button onclick="openPersonelModal('${esc(p.ID_Personel)}')" title="Edit Akun Admin Pusat" class="bg-zinc-900 hover:bg-black text-amber-400 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-pen"></i><span>Edit</span></button>`
+        ? `${resetBtnHtml}<button onclick="openPersonelModal('${esc(p.ID_Personel)}')" title="Edit Akun Admin Pusat" class="bg-zinc-900 hover:bg-black text-amber-400 px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-pen"></i><span>Edit</span></button>`
         : `<span class="bg-zinc-900 text-amber-400 px-2.5 py-1.5 rounded-lg text-[9.5px] font-extrabold flex items-center gap-1 border border-amber-500/30"><i class="fa-solid fa-lock"></i><span>Terkunci</span></span>`;
     } else {
       actionHtml = `
-        <button onclick="openPersonelModal('${esc(p.ID_Personel)}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-pen"></i></button>
-        <button onclick="deletePersonel('${esc(p.ID_Personel)}','${esc(p.Nama_Lengkap)}')" class="bg-red-50 hover:bg-red-100 text-red-600 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-trash"></i></button>
+        ${resetBtnHtml}
+        <button onclick="openPersonelModal('${esc(p.ID_Personel)}')" title="Edit Personel" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-pen"></i></button>
+        <button onclick="deletePersonel('${esc(p.ID_Personel)}','${esc(p.Nama_Lengkap)}')" title="Nonaktifkan Personel" class="bg-red-50 hover:bg-red-100 text-red-600 px-2 py-1.5 rounded-lg text-[10px] font-bold"><i class="fa-solid fa-trash"></i></button>
       `;
     }
+    const devPill = hasBoundDev
+      ? `<span class="bg-emerald-100 text-emerald-700 text-[8.5px] font-bold px-1.5 py-0.5 rounded"><i class="fa-solid fa-mobile-screen mr-0.5"></i>${esc(p.Info_Perangkat && p.Info_Perangkat !== '-' ? p.Info_Perangkat : 'Terikat HP')}</span>`
+      : `<span class="bg-slate-100 text-slate-400 text-[8.5px] font-semibold px-1.5 py-0.5 rounded">HP Belum Terikat</span>`;
     return `
     <div class="bg-white rounded-xl p-3 border ${isTargetSuper ? 'border-amber-300 bg-amber-50/25' : 'border-slate-200'} flex items-center justify-between gap-2">
       <div class="min-w-0">
@@ -3177,6 +3347,10 @@ function renderAdminPersonelList() {
           <span>${esc(p.Nama_Lengkap)}</span>
         </p>
         <p class="text-[10px] text-slate-500 truncate">${esc(p.ID_Personel)} • ${esc(p.Jabatan)} (${esc(p.Regu)}) • ${esc(p.Site_Penempatan)}</p>
+        <div class="flex flex-wrap items-center gap-1 mt-1">
+          <span class="${modeCls} text-[8.5px] font-extrabold px-1.5 py-0.5 rounded">${esc(modeLabel)}</span>
+          ${devPill}
+        </div>
       </div>
       <div class="flex gap-1.5 shrink-0">${actionHtml}</div>
     </div>
@@ -3253,6 +3427,8 @@ function openPersonelModal(editId) {
     document.getElementById('persRegu').value = p.Regu;
     siteEl.value = p.Site_Penempatan;
     siteEl.disabled = !isAllSiteActor;
+    const maEl = document.getElementById('persModeAkses');
+    if (maEl) maEl.value = p.Mode_Akses || (['ADMIN','KORLAP','CHIEF'].includes(String(p.Jabatan).toUpperCase()) ? 'APK_DAN_WEB' : 'TRANSISI');
     document.getElementById('persHp').value = (p.No_HP && p.No_HP !== '-') ? p.No_HP : '';
     document.getElementById('persEmail').value = (p.Email && p.Email !== '-') ? p.Email : '';
     pinEl.value = '';
@@ -3277,6 +3453,8 @@ function openPersonelModal(editId) {
     document.getElementById('persNama').value = '';
     document.getElementById('persJabatan').value = 'Anggota';
     document.getElementById('persRegu').value = 'Regu 1';
+    const maElAdd = document.getElementById('persModeAkses');
+    if (maElAdd) maElAdd.value = 'TRANSISI';
     document.getElementById('persHp').value = '';
     document.getElementById('persEmail').value = '';
     pinEl.value = '1234';
@@ -3301,6 +3479,7 @@ async function savePersonel() {
     No_HP: document.getElementById('persHp').value.trim() || '-',
     Email: document.getElementById('persEmail').value.trim() || '-',
     PIN: document.getElementById('persPin').value.trim(),
+    Mode_Akses: document.getElementById('persModeAkses')?.value || 'TRANSISI',
     Status: 'AKTIF'
   };
   if (!p.ID_Personel || !p.Nama_Lengkap) return showToast('ID / NIP dan Nama Personel wajib diisi.', 'error');
@@ -3361,6 +3540,25 @@ async function deletePersonel(id, nama) {
   hideLoading();
   showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
   initAppData();
+}
+
+async function resetPersonelDevice(id, nama) {
+  if (!confirm(`Reset kunci HP untuk ${nama} (${id})? Setelah direset, personel dapat login ulang di HP Android barunya.`)) return;
+  showLoading('Mereset kunci HP...');
+  try {
+    const res = await apiPost({
+      action: 'resetDevice',
+      actor_id: STATE.user.ID_Personel,
+      actor_pin: STATE.userPin,
+      id_personel: id
+    });
+    hideLoading();
+    showToast(res.message || 'Selesai', res.status === 'success' ? 'success' : 'error');
+    if (res.status === 'success') initAppData();
+  } catch (err) {
+    hideLoading();
+    showToast('Error reset HP: ' + err.message, 'error');
+  }
 }
 
 function renderAdminTitikList() {
