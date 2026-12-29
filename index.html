@@ -32,6 +32,8 @@
       color: #0f172a; outline: none; transition: all 0.15s;
     }
     .input-box:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14); }
+    .input-box[readonly] { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+    input, textarea, select { -webkit-user-select: text !important; user-select: text !important; }
     .nav-btn.active { color: #dc2626; }
     .nav-btn.active .nav-indicator { opacity: 1; transform: scaleX(1); }
     .nav-indicator { opacity: 0; transform: scaleX(0); transition: all 0.2s; }
@@ -919,22 +921,25 @@
   <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
     <div class="flex justify-between items-center border-b pb-2">
       <h3 id="persModalTitle" class="text-sm font-black text-zinc-900">Tambah Personel</h3>
-      <button onclick="closePersonelModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" onclick="closePersonelModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <input type="hidden" id="persMode" value="add" />
+    <input type="hidden" id="persOriginalId" value="" />
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="text-[10px] font-bold text-slate-600">ID / NIP Personel</label>
-        <input type="text" id="persId" placeholder="G515-HRM-23" class="input-box uppercase font-mono" />
+        <label class="text-[10px] font-bold text-slate-600 block mb-0.5">ID / NIP Personel</label>
+        <input type="text" id="persId" autocomplete="off" spellcheck="false" oninput="STATE.persIdTouched = true" placeholder="G515-HRM-23" class="input-box uppercase font-mono" />
+        <p id="persIdHint" class="text-[9px] text-slate-400 mt-0.5 leading-tight">Otomatis / bisa ubah ke NIP</p>
       </div>
       <div>
-        <label class="text-[10px] font-bold text-slate-600">PIN Login</label>
-        <input type="text" id="persPin" value="1234" class="input-box font-mono" />
+        <label class="text-[10px] font-bold text-slate-600 block mb-0.5">PIN / Password Login</label>
+        <input type="text" id="persPin" autocomplete="off" spellcheck="false" value="1234" placeholder="PIN / Password baru" class="input-box font-mono" />
+        <p id="persPinHint" class="text-[9px] text-slate-400 mt-0.5 leading-tight">Bisa diganti kapan saja</p>
       </div>
     </div>
     <div>
       <label class="text-[10px] font-bold text-slate-600">Nama Lengkap</label>
-      <input type="text" id="persNama" placeholder="Nama Personel" class="input-box" />
+      <input type="text" id="persNama" autocomplete="off" placeholder="Nama Personel" class="input-box" />
     </div>
     <div class="grid grid-cols-2 gap-2">
       <div>
@@ -960,19 +965,19 @@
     </div>
     <div>
       <label class="text-[10px] font-bold text-slate-600">Site Penempatan</label>
-      <select id="persSite" class="input-box font-semibold"></select>
+      <select id="persSite" onchange="onPersSiteChange()" class="input-box font-semibold"></select>
     </div>
     <div class="grid grid-cols-2 gap-2">
       <div>
         <label class="text-[10px] font-bold text-slate-600">No. HP / WA</label>
-        <input type="text" id="persHp" placeholder="0812..." class="input-box" />
+        <input type="text" id="persHp" autocomplete="off" placeholder="0812..." class="input-box" />
       </div>
       <div>
         <label class="text-[10px] font-bold text-slate-600">Email</label>
-        <input type="email" id="persEmail" placeholder="-" class="input-box" />
+        <input type="email" id="persEmail" autocomplete="off" placeholder="-" class="input-box" />
       </div>
     </div>
-    <button onclick="savePersonel()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black text-xs py-3 rounded-xl shadow">SIMPAN DATA PERSONEL</button>
+    <button type="button" onclick="savePersonel()" class="w-full bg-red-600 hover:bg-red-700 text-white font-black text-xs py-3 rounded-xl shadow">SIMPAN DATA PERSONEL</button>
   </div>
 </div>
 
@@ -1022,7 +1027,9 @@ const STATE = {
   lastFaceResult: { ok: false, reason: 'loading', score: 0 },
   lastFaceWarnAt: 0,
   lastSessionCheckAt: 0,
-  sessionCheckInFlight: false
+  sessionCheckInFlight: false,
+  usedPersonelIds: [],
+  persIdTouched: false
 };
 
 const FACE_MODEL_URLS = [
@@ -1262,6 +1269,9 @@ function applyInitData(data) {
   STATE.sites = data.sites || [];
   STATE.personel = data.personel || [];
   STATE.titikPatroli = data.titikPatroli || [];
+  STATE.usedPersonelIds = (data.usedPersonelIds && data.usedPersonelIds.length)
+    ? data.usedPersonelIds.map(x => String(x || '').trim().toUpperCase())
+    : STATE.personel.map(p => String(p.ID_Personel || '').trim().toUpperCase());
   populateSiteDropdowns();
   populatePersonelDropdowns();
   renderPatroliCheckpoints();
@@ -3174,37 +3184,104 @@ function renderAdminPersonelList() {
   }).join('');
 }
 
+function suggestNextPersonelId(siteName) {
+  const siteObj = getSiteObj(siteName);
+  const code = (siteObj && siteObj.Kode_Site) ? String(siteObj.Kode_Site).trim().toUpperCase() : 'OPS';
+  const prefix = `G515-${code}-`;
+  const allIds = new Set([
+    ...(STATE.usedPersonelIds || []),
+    ...(STATE.personel || []).map(x => String(x.ID_Personel || '').trim().toUpperCase())
+  ]);
+  let maxNum = 0;
+  allIds.forEach(id => {
+    if (id.startsWith(prefix)) {
+      const m = id.slice(prefix.length).match(/^(\d+)$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+  });
+  let nextNum = maxNum + 1;
+  let candidate = prefix + String(nextNum).padStart(2, '0');
+  while (allIds.has(candidate)) {
+    nextNum++;
+    candidate = prefix + String(nextNum).padStart(2, '0');
+  }
+  return candidate;
+}
+
+function onPersSiteChange() {
+  const mode = document.getElementById('persMode').value;
+  if (mode === 'add' && !STATE.persIdTouched) {
+    const siteVal = document.getElementById('persSite').value;
+    document.getElementById('persId').value = suggestNextPersonelId(siteVal);
+  }
+}
+
 function openPersonelModal(editId) {
-  if (editId && String(editId).trim().toUpperCase() === SUPER_ADMIN_ID && !isSuperAdminUser()) {
+  const isTargetSuper = !!(editId && String(editId).trim().toUpperCase() === SUPER_ADMIN_ID);
+  if (isTargetSuper && !isSuperAdminUser()) {
     return showToast('Akses ditolak! Akun Admin Pusat hanya dapat diedit oleh Admin Pusat sendiri.', 'error');
   }
+
+  const idEl = document.getElementById('persId');
+  const pinEl = document.getElementById('persPin');
+  const siteEl = document.getElementById('persSite');
+  const idHint = document.getElementById('persIdHint');
+  const pinHint = document.getElementById('persPinHint');
+  const isAllSiteActor = !!(STATE.user && STATE.user.Site_Penempatan === 'ALL SITE');
+
   document.getElementById('personelModal').classList.remove('hidden');
+  pinEl.readOnly = false;
+  pinEl.disabled = false;
+
   if (editId) {
     const p = STATE.personel.find(x => x.ID_Personel === editId);
     if (!p) return;
-    document.getElementById('persModalTitle').textContent = (String(p.ID_Personel).toUpperCase() === SUPER_ADMIN_ID)
-      ? 'Edit Akun Admin Pusat'
-      : 'Edit Personel';
+    STATE.persIdTouched = true;
+    document.getElementById('persModalTitle').textContent = isTargetSuper ? 'Edit Akun Admin Pusat' : 'Edit Personel';
     document.getElementById('persMode').value = 'edit';
-    document.getElementById('persId').value = p.ID_Personel;
-    document.getElementById('persId').readOnly = true;
+    document.getElementById('persOriginalId').value = p.ID_Personel;
+    idEl.value = p.ID_Personel;
+    idEl.readOnly = isTargetSuper; // Hanya ID Admin Pusat yang dikunci; NIP/ID personel lain bebas diubah
+    idEl.disabled = false;
+    if (idHint) idHint.textContent = isTargetSuper ? 'ID Admin Pusat terkunci' : 'Bisa diubah ke ID / NIP baru';
+
     document.getElementById('persNama').value = p.Nama_Lengkap;
     document.getElementById('persJabatan').value = p.Jabatan;
     document.getElementById('persRegu').value = p.Regu;
-    document.getElementById('persSite').value = p.Site_Penempatan;
-    document.getElementById('persHp').value = p.No_HP || '';
-    document.getElementById('persEmail').value = p.Email || '';
-    document.getElementById('persPin').value = '';
-    document.getElementById('persPin').placeholder = 'Kosongkan jika tetap';
+    siteEl.value = p.Site_Penempatan;
+    siteEl.disabled = !isAllSiteActor;
+    document.getElementById('persHp').value = (p.No_HP && p.No_HP !== '-') ? p.No_HP : '';
+    document.getElementById('persEmail').value = (p.Email && p.Email !== '-') ? p.Email : '';
+    pinEl.value = '';
+    pinEl.placeholder = 'Ketik PIN baru';
+    if (pinHint) pinHint.textContent = 'Isi untuk ubah PIN, kosongkan jika tetap';
   } else {
+    STATE.persIdTouched = false;
     document.getElementById('persModalTitle').textContent = 'Tambah Personel Baru';
     document.getElementById('persMode').value = 'add';
-    document.getElementById('persId').value = '';
-    document.getElementById('persId').readOnly = false;
+    document.getElementById('persOriginalId').value = '';
+    idEl.readOnly = false;
+    idEl.disabled = false;
+
+    const defaultSite = isAllSiteActor
+      ? (STATE.sites[0]?.Nama_Site || 'RS. HARUM SISMA MEDIKA')
+      : (STATE.user?.Site_Penempatan || STATE.sites[0]?.Nama_Site || '');
+    if (defaultSite) siteEl.value = defaultSite;
+    siteEl.disabled = !isAllSiteActor;
+
+    idEl.value = suggestNextPersonelId(siteEl.value);
+    if (idHint) idHint.textContent = 'Terisi otomatis • bisa ganti ke NIP';
     document.getElementById('persNama').value = '';
+    document.getElementById('persJabatan').value = 'Anggota';
+    document.getElementById('persRegu').value = 'Regu 1';
     document.getElementById('persHp').value = '';
     document.getElementById('persEmail').value = '';
-    document.getElementById('persPin').value = '1234';
+    pinEl.value = '1234';
+    pinEl.placeholder = '1234';
+    if (pinHint) pinHint.textContent = 'Default 1234 (bisa langsung diubah)';
   }
 }
 
@@ -3214,6 +3291,7 @@ function closePersonelModal() {
 
 async function savePersonel() {
   const mode = document.getElementById('persMode').value;
+  const originalId = document.getElementById('persOriginalId').value.trim().toUpperCase();
   const p = {
     ID_Personel: document.getElementById('persId').value.trim().toUpperCase(),
     Nama_Lengkap: document.getElementById('persNama').value.trim(),
@@ -3225,33 +3303,46 @@ async function savePersonel() {
     PIN: document.getElementById('persPin').value.trim(),
     Status: 'AKTIF'
   };
-  if (!p.ID_Personel || !p.Nama_Lengkap) return showToast('ID dan Nama Personel wajib diisi.', 'error');
-  if (p.ID_Personel === SUPER_ADMIN_ID && !isSuperAdminUser()) {
+  if (!p.ID_Personel || !p.Nama_Lengkap) return showToast('ID / NIP dan Nama Personel wajib diisi.', 'error');
+  if ((p.ID_Personel === SUPER_ADMIN_ID || originalId === SUPER_ADMIN_ID) && !isSuperAdminUser()) {
     return showToast('Akses ditolak! Akun Admin Pusat hanya dapat diubah oleh Admin Pusat sendiri.', 'error');
   }
 
   showLoading('Menyimpan data personel...');
-  const res = await apiPost({
-    action: 'managePersonel',
-    actor_id: STATE.user.ID_Personel,
-    actor_pin: STATE.userPin,
-    mode,
-    personel: p
-  });
-  hideLoading();
-  if (res.status === 'success') {
-    // Jika Admin Pusat mengubah PIN / namanya sendiri, sinkronkan sesi aktif otomatis
-    if (mode === 'edit' && p.ID_Personel === String(STATE.user.ID_Personel).trim().toUpperCase()) {
-      STATE.user.Nama_Lengkap = p.Nama_Lengkap;
-      if (p.PIN) STATE.userPin = p.PIN;
-      localStorage.setItem('G515_SESSION', JSON.stringify({ user: STATE.user, pin: STATE.userPin }));
-      document.getElementById('bannerName').textContent = p.Nama_Lengkap;
-      document.getElementById('headerUserShort').textContent = p.Nama_Lengkap.split(' ')[0];
+  try {
+    const res = await apiPost({
+      action: 'managePersonel',
+      actor_id: STATE.user.ID_Personel,
+      actor_pin: STATE.userPin,
+      mode,
+      original_id: originalId || p.ID_Personel,
+      personel: p
+    });
+    hideLoading();
+    if (res.status === 'success') {
+      const myCurrentId = String(STATE.user.ID_Personel || '').trim().toUpperCase();
+      if (mode === 'edit' && (originalId === myCurrentId || p.ID_Personel === myCurrentId)) {
+        STATE.user.ID_Personel = p.ID_Personel;
+        STATE.user.Nama_Lengkap = p.Nama_Lengkap;
+        STATE.user.Jabatan = p.Jabatan;
+        STATE.user.Regu = p.Regu;
+        STATE.user.Site_Penempatan = p.Site_Penempatan;
+        if (p.PIN) STATE.userPin = p.PIN;
+        STATE.lastSessionCheckAt = Date.now();
+        localStorage.setItem('G515_SESSION', JSON.stringify({ user: STATE.user, pin: STATE.userPin }));
+        document.getElementById('bannerName').textContent = p.Nama_Lengkap;
+        document.getElementById('headerUserShort').textContent = p.Nama_Lengkap.split(' ')[0];
+      }
+      showToast(res.message, 'success');
+      closePersonelModal();
+      initAppData();
+    } else {
+      showToast(res.message || 'Gagal simpan personel.', 'error');
     }
-    showToast(res.message, 'success');
-    closePersonelModal();
-    initAppData();
-  } else showToast(res.message || 'Gagal simpan personel.', 'error');
+  } catch (err) {
+    hideLoading();
+    showToast('Error simpan personel: ' + err.message, 'error');
+  }
 }
 
 async function deletePersonel(id, nama) {
