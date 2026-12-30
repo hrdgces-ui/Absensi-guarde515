@@ -1016,9 +1016,11 @@
     <div id="monthlyPhotoFilterBar" class="hidden flex items-center justify-between gap-2 text-[10px] text-zinc-300 bg-zinc-950/70 px-2.5 py-1.5 rounded-xl border border-zinc-800">
       <span id="monthlyPhotoSummary" class="truncate font-semibold"><i class="fa-solid fa-images text-amber-400 mr-1"></i>Dokumentasi Foto</span>
       <select id="monthlyPatroliPhotoLimit" onchange="rerenderMonthlyReportPreview()" class="bg-zinc-800 text-white border border-zinc-700 rounded-lg px-2 py-1 text-[10px] font-bold outline-none shrink-0">
-        <option value="36">Patroli: Maks 36 Foto</option>
-        <option value="72">Patroli: Maks 72 Foto</option>
-        <option value="ALL">Patroli: Semua Foto</option>
+        <option value="BALANCED_12">Bab VII: 12 Foto Merata</option>
+        <option value="BALANCED_24" selected>Bab VII: 24 Foto Merata</option>
+        <option value="BALANCED_36">Bab VII: 36 Foto Merata</option>
+        <option value="ONE_PER_SCAN">Bab VII: 1 Foto / Scan</option>
+        <option value="ALL">Bab VII: Semua Foto</option>
       </select>
     </div>
     <div id="pdfFallbackBanner" class="hidden bg-emerald-950/90 border border-emerald-600/50 text-emerald-200 px-3 py-2 rounded-xl text-[10.5px] flex items-center justify-between gap-2">
@@ -1085,7 +1087,9 @@ const STATE = {
   usedPersonelIds: [],
   persIdTouched: false,
   monthlyReportCache: null,
-  backendImageProxySupported: null
+  backendImageProxySupported: null,
+  photoDataUrlCache: {},
+  previewHydrateRunId: 0
 };
 
 const FACE_MODEL_URLS = [
@@ -2863,7 +2867,7 @@ function getPatroliPhotoUrls(r) {
   const urls = [];
   if (!r) return urls;
   const pushClean = (val) => {
-    String(val || '').split(/[\r\n,|]+/).forEach(part => {
+    String(val || '').split(/[\r\n,|\s]+/).forEach(part => {
       const u = part.trim();
       if (u && u !== '-' && (u.startsWith('http://') || u.startsWith('https://')) && !urls.includes(u)) {
         urls.push(u);
@@ -2871,10 +2875,15 @@ function getPatroliPhotoUrls(r) {
     });
   };
   pushClean(r.Foto_Live);
-  const extraKeys = Object.keys(r)
-    .filter(k => /^Foto_(\d+)$/i.test(k))
-    .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
-  extraKeys.forEach(k => pushClean(r[k]));
+  const fotoKeys = Object.keys(r)
+    .filter(k => /^foto/i.test(k) && k !== 'Foto_Live')
+    .sort((a, b) => {
+      const ma = a.match(/(\d+)/);
+      const mb = b.match(/(\d+)/);
+      if (ma && mb) return Number(ma[1]) - Number(mb[1]);
+      return a.localeCompare(b);
+    });
+  fotoKeys.forEach(k => pushClean(r[k]));
   return urls;
 }
 
@@ -3102,30 +3111,163 @@ function getKegiatanPhotoUrls(r) {
   return urls;
 }
 
-function handleReportImgError(imgEl) {
-  if (!imgEl) return;
-  const step = Number(imgEl.getAttribute('data-fb-step') || '0');
-  const driveId = imgEl.getAttribute('data-drive-id') || '';
-  if (driveId && step === 0) {
-    imgEl.setAttribute('data-fb-step', '1');
-    imgEl.src = `https://drive.google.com/thumbnail?id=${driveId}&sz=w700`;
-    return;
+const BLANK_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function loadImgSrcWithTimeout(imgEl, url, timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      imgEl.onload = null;
+      imgEl.onerror = null;
+      resolve(ok);
+    };
+    const timer = setTimeout(() => done(false), timeoutMs || 8000);
+    imgEl.onload = () => done((imgEl.naturalWidth || 0) > 1);
+    imgEl.onerror = () => done(false);
+    imgEl.src = url;
+  });
+}
+
+async function fetchDriveImageViaProxy(driveId) {
+  if (!driveId) return null;
+  if (STATE.photoDataUrlCache[driveId]) return STATE.photoDataUrlCache[driveId];
+  if (STATE.backendImageProxySupported === false) return null;
+  try {
+    const res = await apiGet({ action: 'getImageBase64', id: driveId });
+    if (res && res.status === 'success' && res.dataUrl) {
+      STATE.backendImageProxySupported = true;
+      STATE.photoDataUrlCache[driveId] = res.dataUrl;
+      return res.dataUrl;
+    }
+    if (res && String(res.message || '').toLowerCase().includes('tidak dikenali')) {
+      STATE.backendImageProxySupported = false;
+    }
+  } catch (e) {
+    // Biarkan null agar gambar berikutnya masih bisa coba jika error jaringan sementara
   }
-  if (driveId && step === 1) {
-    imgEl.setAttribute('data-fb-step', '2');
-    imgEl.src = `https://drive.google.com/uc?export=view&id=${driveId}`;
-    return;
-  }
-  imgEl.onerror = null;
-  imgEl.style.display = 'none';
+  return null;
+}
+
+async function hydrateSingleReportImage(imgEl, runId) {
+  if (!imgEl || !document.body.contains(imgEl) || runId !== STATE.previewHydrateRunId) return false;
   const wrap = imgEl.parentElement;
-  if (wrap && !wrap.querySelector('.img-fb-placeholder')) {
-    const ph = document.createElement('div');
-    ph.className = 'img-fb-placeholder';
-    ph.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8.5px;color:#64748b;padding:8px;background:#f1f5f9;';
-    ph.textContent = 'Foto tersimpan di Google Drive (cek izin akses / koneksi)';
-    wrap.appendChild(ph);
+  const statusBadge = wrap ? wrap.querySelector('.img-load-state') : null;
+  const driveId = imgEl.getAttribute('data-drive-id') || '';
+  const origUrl = imgEl.getAttribute('data-orig-url') || '';
+
+  const markLoaded = () => {
+    imgEl.setAttribute('data-loaded', '1');
+    imgEl.style.opacity = '1';
+    if (statusBadge) statusBadge.remove();
+  };
+
+  // 0. Pakai cache Data URL jika sudah pernah diunduh
+  if (driveId && STATE.photoDataUrlCache[driveId]) {
+    imgEl.src = STATE.photoDataUrlCache[driveId];
+    markLoaded();
+    return true;
   }
+
+  // 1. Coba URL gambar langsung Google Drive (berurutan agar tidak kena rate-limit 429)
+  const candidates = driveId
+    ? [
+        `https://lh3.googleusercontent.com/d/${driveId}=w640`,
+        `https://drive.google.com/thumbnail?id=${driveId}&sz=w640`
+      ]
+    : (origUrl ? [origUrl] : []);
+
+  for (let i = 0; i < candidates.length; i++) {
+    if (runId !== STATE.previewHydrateRunId) return false;
+    const ok = await loadImgSrcWithTimeout(imgEl, candidates[i], 7500);
+    if (ok) {
+      markLoaded();
+      return true;
+    }
+    // Jeda singkat sebelum fallback berikutnya jika kena 429
+    await new Promise(r => setTimeout(r, 180));
+  }
+
+  // 2. Fallback otomatis ke proxy Apps Script Code.gs (getImageBase64) — anti-429 & anti-blokir WebView APK
+  if (driveId && runId === STATE.previewHydrateRunId) {
+    if (statusBadge) statusBadge.textContent = 'Mengambil via server...';
+    const dataUrl = await fetchDriveImageViaProxy(driveId);
+    if (dataUrl && runId === STATE.previewHydrateRunId && document.body.contains(imgEl)) {
+      imgEl.src = dataUrl;
+      markLoaded();
+      return true;
+    }
+  }
+
+  // 3. Jika semua jalur gagal, tampilkan pesan + tombol Muat Ulang
+  if (runId === STATE.previewHydrateRunId && statusBadge) {
+    statusBadge.innerHTML = `<span style="display:block;margin-bottom:4px;">Gagal memuat foto</span><button type="button" onclick="retrySingleReportImg(this)" style="background:#09090b;color:#facc15;border:none;border-radius:4px;padding:2px 6px;font-size:7.5px;font-weight:800;cursor:pointer;">Muat Ulang</button>`;
+  }
+  return false;
+}
+
+async function retrySingleReportImg(btnEl) {
+  const wrap = btnEl ? btnEl.closest('.img-box-wrap') : null;
+  const imgEl = wrap ? wrap.querySelector('img[data-report-img="1"]') : null;
+  if (!imgEl) return;
+  const statusBadge = wrap.querySelector('.img-load-state');
+  if (statusBadge) statusBadge.textContent = 'Memuat ulang...';
+  await hydrateSingleReportImage(imgEl, STATE.previewHydrateRunId);
+}
+
+async function hydrateReportPreviewImages(container) {
+  if (!container) return;
+  const runId = ++STATE.previewHydrateRunId;
+  const imgs = Array.from(container.querySelectorAll('img[data-report-img="1"]'));
+  if (!imgs.length) return;
+
+  const summaryEl = document.getElementById('monthlyPhotoSummary');
+  const baseSummaryHtml = summaryEl ? summaryEl.getAttribute('data-base-html') : '';
+  let doneCount = 0;
+  let okCount = 0;
+
+  const updateProgress = () => {
+    if (!summaryEl || !STATE.reportPreview || !STATE.reportPreview.isMonthly) return;
+    if (doneCount < imgs.length) {
+      summaryEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-400 mr-1"></i>Memuat foto ${doneCount}/${imgs.length}...`;
+    } else if (baseSummaryHtml) {
+      summaryEl.innerHTML = `${baseSummaryHtml} <span class="text-emerald-400">(${okCount}/${imgs.length} tampil)</span>`;
+    }
+  };
+  updateProgress();
+
+  // Muat bertahap 3 foto paralel + jeda 120ms agar tidak terkena rate-limit HTTP 429 Google Drive
+  const CONCURRENCY = 3;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < imgs.length && runId === STATE.previewHydrateRunId) {
+      const idx = cursor++;
+      const ok = await hydrateSingleReportImage(imgs[idx], runId);
+      if (runId !== STATE.previewHydrateRunId) return;
+      doneCount++;
+      if (ok) okCount++;
+      updateProgress();
+      if (cursor < imgs.length) {
+        await new Promise(r => setTimeout(r, 120));
+      }
+    }
+  };
+
+  const workers = [];
+  for (let w = 0; w < Math.min(CONCURRENCY, imgs.length); w++) {
+    workers.push(worker());
+  }
+  await Promise.all(workers);
+}
+
+function truncateWords(text, maxChars) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s || s.length <= maxChars) return s;
+  const cut = s.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > Math.floor(maxChars * 0.55) ? cut.slice(0, lastSpace) : cut).trim() + '…';
 }
 
 function buildReportPhotoGridHtml(items, cols, imgHeightPx) {
@@ -3133,29 +3275,31 @@ function buildReportPhotoGridHtml(items, cols, imgHeightPx) {
     return `<div style="border:1px dashed #94a3b8; border-radius:6px; padding:10px; text-align:center; font-size:9px; color:#64748b; margin-bottom:10px;">Belum ada dokumentasi foto pada periode ini.</div>`;
   }
   const c = cols || 3;
-  const h = imgHeightPx || (c === 2 ? 150 : 112);
+  const h = imgHeightPx || (c === 2 ? 175 : 135);
+  const boxW = c === 2 ? 480 : 360;
+  const boxH = c === 2 ? 330 : 260;
   return `
     <div style="display:grid; grid-template-columns:repeat(${c}, 1fr); gap:7px; margin-bottom:12px;">
       ${items.map((item) => {
         const driveId = extractDriveFileId(item.url);
-        const directSrc = getDriveDirectImgUrl(item.url, 700);
         const badgeBg = item.badgeTone === 'red' ? '#dc2626' : (item.badgeTone === 'emerald' ? '#059669' : '#09090b');
         const badgeColor = item.badgeTone === 'dark' ? '#facc15' : '#ffffff';
         return `
           <div class="doc-photo-card" style="border:1px solid #cbd5e1; border-radius:6px; overflow:hidden; background:#ffffff; break-inside:avoid; page-break-inside:avoid; display:flex; flex-direction:column;">
-            <div style="width:100%; height:${h}px; background:#f1f5f9; overflow:hidden; position:relative;">
-              <img src="${esc(directSrc)}"
+            <div class="img-box-wrap" style="width:100%; height:${h}px; background:#f1f5f9; overflow:hidden; position:relative; display:flex; align-items:center; justify-content:center;">
+              <img src="${BLANK_PIXEL}"
+                   data-report-img="1"
                    data-drive-id="${esc(driveId)}"
                    data-orig-url="${esc(item.url)}"
-                   data-fb-step="0"
+                   data-box-w="${boxW}"
+                   data-box-h="${boxH}"
                    referrerpolicy="no-referrer"
-                   loading="eager"
-                   onerror="handleReportImgError(this)"
-                   style="width:100%; height:${h}px; object-fit:cover; display:block;" />
+                   style="width:100%; height:${h}px; object-fit:contain; background:#f1f5f9; display:block; opacity:0; transition:opacity 0.2s;" />
+              <div class="img-load-state" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:8px; color:#64748b; padding:6px; background:#f1f5f9;">Memuat foto...</div>
             </div>
             <div style="padding:5px 6px; font-size:8px; line-height:1.3; border-top:1px solid #e2e8f0; flex:1;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin-bottom:2px;">
-                <span style="background:${badgeBg}; color:${badgeColor}; font-weight:800; font-size:7px; padding:1px 4px; border-radius:3px; text-transform:uppercase; max-width:72%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(item.badge)}</span>
+                <span style="background:${badgeBg}; color:${badgeColor}; font-weight:800; font-size:7px; padding:1px 4px; border-radius:3px; text-transform:uppercase; max-width:68%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(item.badge)}</span>
                 <span style="color:#64748b; font-family:monospace; font-size:7px; white-space:nowrap;">${esc(item.timeLabel)}</span>
               </div>
               <div style="font-weight:800; color:#0f172a; margin-bottom:1px; word-break:break-word;">${esc(item.title)}</div>
@@ -3178,7 +3322,8 @@ function openReportPreview(title, subtitle, filename, htmlContent, opts) {
   };
   const printEl = document.getElementById('printArea');
   const prevEl = document.getElementById('reportPreviewContent');
-  if (printEl) printEl.innerHTML = htmlContent;
+  // Jangan isi printArea saat preview dibuka agar gambar tidak diunduh 2x secara bersamaan (cegah 429 Drive)
+  if (printEl) printEl.innerHTML = '';
   if (prevEl) prevEl.innerHTML = htmlContent;
   document.getElementById('reportPreviewTitle').textContent = STATE.reportPreview.title;
   document.getElementById('reportPreviewSub').textContent = STATE.reportPreview.subtitle;
@@ -3189,14 +3334,21 @@ function openReportPreview(title, subtitle, filename, htmlContent, opts) {
   if (fbBanner) fbBanner.classList.add('hidden');
 
   document.getElementById('reportPreviewModal').classList.remove('hidden');
+  if (prevEl) hydrateReportPreviewImages(prevEl);
 }
 
 function closeReportPreview() {
+  STATE.previewHydrateRunId++;
   document.getElementById('reportPreviewModal').classList.add('hidden');
 }
 
 function triggerNativePrint() {
   try {
+    const prevEl = document.getElementById('reportPreviewContent');
+    const printEl = document.getElementById('printArea');
+    if (prevEl && printEl) {
+      printEl.innerHTML = prevEl.innerHTML;
+    }
     if (isNativeApk()) {
       showToast('Di APK Android, gunakan tombol Download PDF jika dialog cetak tidak tampil.', 'info');
     }
@@ -3223,22 +3375,52 @@ function loadHtml2PdfLib() {
   return tryLoad(0);
 }
 
-function tryLoadImageAsDataUrlCors(url) {
+function drawImageContainToDataUrl(img, targetW, targetH) {
+  const nw = img.naturalWidth || targetW;
+  const nh = img.naturalHeight || targetH;
+  const c = document.createElement('canvas');
+  c.width = targetW;
+  c.height = targetH;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, targetW, targetH);
+  // Scale proporsional (contain) agar foto tidak pernah gepeng dan watermark bawah tetap utuh 100%
+  const scale = Math.min(targetW / nw, targetH / nh);
+  const dw = Math.round(nw * scale);
+  const dh = Math.round(nh * scale);
+  const dx = Math.round((targetW - dw) / 2);
+  const dy = Math.round((targetH - dh) / 2);
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return c.toDataURL('image/jpeg', 0.84);
+}
+
+function fitDataUrlToBox(dataUrl, targetW, targetH) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        resolve(drawImageContainToDataUrl(img, targetW, targetH));
+      } catch (e) {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function tryLoadImageAsDataUrlCors(url, targetW, targetH) {
+  const tw = targetW || 480;
+  const th = targetH || 330;
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
-    const timer = setTimeout(() => resolve(null), 7000);
+    const timer = setTimeout(() => resolve(null), 6500);
     img.onload = () => {
       clearTimeout(timer);
       try {
-        const c = document.createElement('canvas');
-        const maxW = 700;
-        const scale = Math.min(1, maxW / (img.naturalWidth || 700));
-        c.width = Math.max(1, Math.round((img.naturalWidth || 700) * scale));
-        c.height = Math.max(1, Math.round((img.naturalHeight || 500) * scale));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.84));
+        resolve(drawImageContainToDataUrl(img, tw, th));
       } catch (e) {
         resolve(null);
       }
@@ -3252,41 +3434,56 @@ function tryLoadImageAsDataUrlCors(url) {
 }
 
 async function inlineReportImagesForPdf(container) {
-  const imgs = Array.from(container.querySelectorAll('img')).filter(im => {
-    const s = im.getAttribute('src') || '';
-    return s.startsWith('http://') || s.startsWith('https://');
-  });
+  const imgs = Array.from(container.querySelectorAll('img[data-report-img="1"]'));
   if (!imgs.length) return { total: 0, inlined: 0 };
 
   let inlined = 0;
   for (let i = 0; i < imgs.length; i++) {
     const im = imgs[i];
-    const driveId = im.getAttribute('data-drive-id') || extractDriveFileId(im.src);
-    showLoading(`Menyiapkan foto PDF (${i + 1}/${imgs.length})...`);
+    const curSrc = im.getAttribute('src') || '';
+    const driveId = im.getAttribute('data-drive-id') || extractDriveFileId(curSrc);
+    const boxW = Number(im.getAttribute('data-box-w')) || 480;
+    const boxH = Number(im.getAttribute('data-box-h')) || 330;
+    const fitKey = driveId ? `${driveId}_${boxW}x${boxH}` : '';
+    const wrap = im.parentElement;
+    const statusBadge = wrap ? wrap.querySelector('.img-load-state') : null;
 
-    // 1. Coba konversi langsung via CORS (lh3.googleusercontent.com)
-    let dataUrl = await tryLoadImageAsDataUrlCors(im.src);
-    if (!dataUrl && driveId) {
-      dataUrl = await tryLoadImageAsDataUrlCors(`https://lh3.googleusercontent.com/d/${driveId}=w700`);
+    if (im.getAttribute('data-pdf-fitted') === '1' && curSrc.startsWith('data:image/') && curSrc !== BLANK_PIXEL) {
+      im.style.opacity = '1';
+      if (statusBadge) statusBadge.remove();
+      inlined++;
+      continue;
     }
 
-    // 2. Jika CORS diblokir browser/WebView, coba proxy Code.gs (getImageBase64) jika tersedia
-    if (!dataUrl && driveId && STATE.backendImageProxySupported !== false) {
-      try {
-        const res = await apiGet({ action: 'getImageBase64', id: driveId });
-        if (res && res.status === 'success' && res.dataUrl) {
-          STATE.backendImageProxySupported = true;
-          dataUrl = res.dataUrl;
-        } else {
-          STATE.backendImageProxySupported = false;
-        }
-      } catch (e) {
-        STATE.backendImageProxySupported = false;
+    showLoading(`Menyiapkan foto PDF (${i + 1}/${imgs.length})...`);
+
+    let fittedUrl = (fitKey && STATE.photoDataUrlCache[fitKey]) ? STATE.photoDataUrlCache[fitKey] : null;
+
+    if (!fittedUrl && curSrc.startsWith('data:image/') && curSrc !== BLANK_PIXEL) {
+      fittedUrl = await fitDataUrlToBox(curSrc, boxW, boxH);
+    }
+    if (!fittedUrl && driveId && STATE.photoDataUrlCache[driveId]) {
+      fittedUrl = await fitDataUrlToBox(STATE.photoDataUrlCache[driveId], boxW, boxH);
+    }
+    if (!fittedUrl && curSrc.startsWith('http')) {
+      fittedUrl = await tryLoadImageAsDataUrlCors(curSrc, boxW, boxH);
+    }
+    if (!fittedUrl && driveId) {
+      fittedUrl = await tryLoadImageAsDataUrlCors(`https://lh3.googleusercontent.com/d/${driveId}=w640`, boxW, boxH);
+    }
+    if (!fittedUrl && driveId) {
+      const rawDataUrl = await fetchDriveImageViaProxy(driveId);
+      if (rawDataUrl) {
+        fittedUrl = await fitDataUrlToBox(rawDataUrl, boxW, boxH);
       }
     }
 
-    if (dataUrl) {
-      im.src = dataUrl;
+    if (fittedUrl) {
+      if (fitKey) STATE.photoDataUrlCache[fitKey] = fittedUrl;
+      im.src = fittedUrl;
+      im.setAttribute('data-pdf-fitted', '1');
+      im.style.opacity = '1';
+      if (statusBadge) statusBadge.remove();
       inlined++;
     }
   }
@@ -3491,7 +3688,7 @@ function collectKegiatanPhotoItems(kegLogs) {
         badgeTone: tone,
         timeLabel: `${r.Tanggal || ''} ${r.Jam || ''}`.trim(),
         title: `${r.Area_Lokasi ? r.Area_Lokasi + ' — ' : ''}${r.Judul_Kegiatan || '-'}`,
-        caption: String(r.Uraian_Lengkap || '').slice(0, 110),
+        caption: truncateWords(r.Uraian_Lengkap || '', 110),
         petugas: r.Nama_Petugas || '-',
         photoTag: urls.length > 1 ? `Foto ${idx + 1}/${urls.length}` : ''
       });
@@ -3500,31 +3697,110 @@ function collectKegiatanPhotoItems(kegLogs) {
   return items;
 }
 
-function collectPatroliPhotoItems(ptrLogs) {
-  // Prioritaskan patroli berstatus "Ada Temuan" di paling depan
-  const sorted = [...(ptrLogs || [])].sort((a, b) => {
-    const aT = String(a.Status_Kondisi || '').toLowerCase().includes('temuan') ? 0 : 1;
-    const bT = String(b.Status_Kondisi || '').toLowerCase().includes('temuan') ? 0 : 1;
-    return aT - bT;
+function makePatroliPhotoItem(r, url, idx, total) {
+  const isTemuan = String(r.Status_Kondisi || '').toLowerCase().includes('temuan');
+  return {
+    url,
+    badge: isTemuan ? 'ADA TEMUAN' : 'AMAN',
+    badgeTone: isTemuan ? 'red' : 'emerald',
+    timeLabel: `${r.Tanggal || ''} ${r.Jam || ''}`.trim(),
+    title: r.Nama_Titik || r.Kode_Barcode || 'Area Patroli',
+    caption: truncateWords(r.Catatan_Temuan || '', 95),
+    petugas: r.Nama_Petugas || '-',
+    photoTag: total > 1 ? `Foto ${idx + 1}/${total}` : ''
+  };
+}
+
+function collectPatroliPhotoItems(ptrLogs, modeVal) {
+  const mode = String(modeVal || 'ALL').toUpperCase();
+  const logsWithUrls = (ptrLogs || []).map(r => ({
+    row: r,
+    urls: getPatroliPhotoUrls(r),
+    isTemuan: String(r.Status_Kondisi || '').toLowerCase().includes('temuan')
+  })).filter(x => x.urls.length > 0);
+
+  const totalAllPhotos = logsWithUrls.reduce((acc, x) => acc + x.urls.length, 0);
+
+  if (mode === 'ALL') {
+    const sorted = [...logsWithUrls].sort((a, b) => (a.isTemuan === b.isTemuan ? 0 : (a.isTemuan ? -1 : 1)));
+    const items = [];
+    sorted.forEach(x => x.urls.forEach((u, idx) => items.push(makePatroliPhotoItem(x.row, u, idx, x.urls.length))));
+    return { items, totalAll: totalAllPhotos, modeLabel: 'Semua Foto' };
+  }
+
+  if (mode === 'ONE_PER_SCAN') {
+    const sorted = [...logsWithUrls].sort((a, b) => (a.isTemuan === b.isTemuan ? 0 : (a.isTemuan ? -1 : 1)));
+    const items = sorted.map(x => makePatroliPhotoItem(x.row, x.urls[0], 0, x.urls.length));
+    return { items, totalAll: totalAllPhotos, modeLabel: '1 Foto Utama / Scan' };
+  }
+
+  // Mode BALANCED_12 / BALANCED_24 / BALANCED_36 (atau angka langsung):
+  // 1) Prioritaskan semua foto Ada Temuan
+  // 2) Round-robin Foto 1 bergiliran antar semua petugas agar seluruh regu/petugas terwakili merata
+  // 3) Jika kuota masih tersisa, tambahkan Foto 2, 3, dst. secara bergiliran
+  const numMatch = mode.match(/(\d+)/);
+  const maxPhotos = numMatch ? Number(numMatch[1]) : 24;
+
+  const picked = [];
+  const usedKey = new Set();
+  const pushUnique = (entry, idx) => {
+    const key = `${entry.row.ID_Patroli || entry.row.Tanggal + entry.row.Jam}_${idx}_${entry.urls[idx]}`;
+    if (usedKey.has(key) || picked.length >= maxPhotos) return false;
+    usedKey.add(key);
+    picked.push(makePatroliPhotoItem(entry.row, entry.urls[idx], idx, entry.urls.length));
+    return true;
+  };
+
+  // Pass 1: Semua foto patroli berstatus Ada Temuan
+  logsWithUrls.filter(x => x.isTemuan).forEach(x => {
+    x.urls.forEach((_, idx) => pushUnique(x, idx));
   });
-  const items = [];
-  sorted.forEach((r) => {
-    const urls = getPatroliPhotoUrls(r);
-    const isTemuan = String(r.Status_Kondisi || '').toLowerCase().includes('temuan');
-    urls.forEach((u, idx) => {
-      items.push({
-        url: u,
-        badge: isTemuan ? 'ADA TEMUAN' : 'AMAN',
-        badgeTone: isTemuan ? 'red' : 'emerald',
-        timeLabel: `${r.Tanggal || ''} ${r.Jam || ''}`.trim(),
-        title: r.Nama_Titik || r.Kode_Barcode || 'Area Patroli',
-        caption: String(r.Catatan_Temuan || '').slice(0, 95),
-        petugas: r.Nama_Petugas || '-',
-        photoTag: urls.length > 1 ? `Foto ${idx + 1}/${urls.length}` : ''
-      });
-    });
+
+  // Kelompokkan sisa scan per petugas (urutan terbaru tetap terjaga dalam tiap kelompok)
+  const normalLogs = logsWithUrls.filter(x => !x.isTemuan);
+  const byOfficer = new Map();
+  normalLogs.forEach(x => {
+    const k = String(x.row.Nama_Petugas || 'Petugas').trim().toUpperCase();
+    if (!byOfficer.has(k)) byOfficer.set(k, []);
+    byOfficer.get(k).push(x);
   });
-  return items;
+  const officerQueues = Array.from(byOfficer.values());
+
+  // Pass 2: Ambil Foto Utama (idx = 0) secara round-robin lintas petugas
+  let round = 0;
+  let added = true;
+  while (picked.length < maxPhotos && added) {
+    added = false;
+    for (let o = 0; o < officerQueues.length && picked.length < maxPhotos; o++) {
+      const q = officerQueues[o];
+      if (round < q.length) {
+        pushUnique(q[round], 0);
+        added = true;
+      }
+    }
+    round++;
+  }
+
+  // Pass 3: Jika kuota masih ada, isi dari foto tambahan (idx >= 1) secara round-robin
+  if (picked.length < maxPhotos) {
+    let extraIdx = 1;
+    let extraAdded = true;
+    while (picked.length < maxPhotos && extraAdded) {
+      extraAdded = false;
+      for (let o = 0; o < officerQueues.length && picked.length < maxPhotos; o++) {
+        const q = officerQueues[o];
+        for (let s = 0; s < q.length && picked.length < maxPhotos; s++) {
+          if (extraIdx < q[s].urls.length) {
+            pushUnique(q[s], extraIdx);
+            extraAdded = true;
+          }
+        }
+      }
+      extraIdx++;
+    }
+  }
+
+  return { items: picked, totalAll: totalAllPhotos, modeLabel: `Merata Semua Petugas` };
 }
 
 function printDailyReport() {
@@ -3564,7 +3840,8 @@ function printDailyReport() {
     </tr>`).join('') || `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:6px; text-align:center;">Tidak ada laporan kegiatan</td></tr>`;
 
   const dailyKegPhotos = collectKegiatanPhotoItems(d.kegiatan || []);
-  const dailyPtrPhotos = collectPatroliPhotoItems(d.patroli || []);
+  const dailyPtrPack = collectPatroliPhotoItems(d.patroli || [], 'ONE_PER_SCAN');
+  const dailyPtrPhotos = dailyPtrPack.items;
 
   const dailyHtml = `
     <div style="font-family:Inter,sans-serif; font-size:10.5px; color:#111;">
@@ -3585,26 +3862,23 @@ function printDailyReport() {
         <tbody>${absRows}</tbody>
       </table>
 
-      <h3 style="font-size:11.5px; font-weight:900; margin:10px 0 5px;">II. LOG PATROLI BARCODE (${(d.patroli||[]).length} Titik Scan)</h3>
-      <table style="width:100%; border-collapse:collapse; font-size:9.5px; margin-bottom:12px;">
+      <h3 style="font-size:11.5px; font-weight:900; margin:10px 0 5px;">II. LOG &amp; DOKUMENTASI PATROLI BARCODE (${(d.patroli||[]).length} Titik Scan)</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:9.5px; margin-bottom:10px;">
         <thead style="background:#09090b; color:#fff;">
           <tr><th style="padding:5px;border:1px solid #09090b;">No</th><th style="padding:5px;border:1px solid #09090b;">Jam</th><th style="padding:5px;border:1px solid #09090b;">Area Patroli</th><th style="padding:5px;border:1px solid #09090b;">Petugas</th><th style="padding:5px;border:1px solid #09090b;">Status</th><th style="padding:5px;border:1px solid #09090b;">Catatan</th></tr>
         </thead>
         <tbody>${ptrRows}</tbody>
       </table>
+      ${dailyPtrPhotos.length ? `<h4 style="font-size:10px; font-weight:800; margin:6px 0 4px;">Dokumentasi Foto Patroli (${dailyPtrPhotos.length} dari ${dailyPtrPack.totalAll} Foto)</h4>${buildReportPhotoGridHtml(dailyPtrPhotos, 3, 130)}` : ''}
 
-      <h3 style="font-size:11.5px; font-weight:900; margin:10px 0 5px;">III. LAPORAN KEGIATAN, VENDOR &amp; LOST/FOUND (${(d.kegiatan||[]).length} Laporan)</h3>
-      <table style="width:100%; border-collapse:collapse; font-size:9.5px; margin-bottom:14px;">
+      <h3 style="font-size:11.5px; font-weight:900; margin:12px 0 5px;">III. LAPORAN &amp; DOKUMENTASI KEGIATAN, VENDOR &amp; LOST/FOUND (${(d.kegiatan||[]).length} Laporan)</h3>
+      <table style="width:100%; border-collapse:collapse; font-size:9.5px; margin-bottom:10px;">
         <thead style="background:#09090b; color:#fff;">
           <tr><th style="padding:5px;border:1px solid #09090b;">No</th><th style="padding:5px;border:1px solid #09090b;">Jam</th><th style="padding:5px;border:1px solid #09090b;">Kategori</th><th style="padding:5px;border:1px solid #09090b;">Uraian</th><th style="padding:5px;border:1px solid #09090b;">Petugas</th></tr>
         </thead>
         <tbody>${kegRows}</tbody>
       </table>
-
-      <h3 style="font-size:11.5px; font-weight:900; margin:12px 0 6px; border-bottom:1.5px solid #dc2626; padding-bottom:2px;">IV. DOKUMENTASI FOTO KEGIATAN (${dailyKegPhotos.length}) &amp; PATROLI (${dailyPtrPhotos.length})</h3>
-      ${dailyKegPhotos.length ? `<h4 style="font-size:10px; font-weight:800; margin:6px 0 4px;">A. Dokumentasi Kegiatan</h4>${buildReportPhotoGridHtml(dailyKegPhotos, 2, 145)}` : ''}
-      ${dailyPtrPhotos.length ? `<h4 style="font-size:10px; font-weight:800; margin:6px 0 4px;">B. Dokumentasi Patroli</h4>${buildReportPhotoGridHtml(dailyPtrPhotos, 3, 110)}` : ''}
-      ${(!dailyKegPhotos.length && !dailyPtrPhotos.length) ? `<p style="font-size:9.5px; color:#64748b; text-align:center; padding:8px; border:1px dashed #cbd5e1;">Belum ada lampiran foto pada tanggal ini.</p>` : ''}
+      ${dailyKegPhotos.length ? `<h4 style="font-size:10px; font-weight:800; margin:6px 0 4px;">Dokumentasi Foto Kegiatan (${dailyKegPhotos.length} Foto)</h4>${buildReportPhotoGridHtml(dailyKegPhotos, 2, 170)}` : ''}
 
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8mm; text-align:center; margin-top:20px; break-inside:avoid; page-break-inside:avoid;">
         <div><p>Dibuat Oleh,<br/><b>Danru Jaga</b></p><br/><br/><br/><p>( ___________________ )</p></div>
@@ -3616,7 +3890,7 @@ function printDailyReport() {
   openReportPreview('PRATINJAU LAPORAN HARIAN', `${site} • ${tgl}`, `Guarde515_Laporan_Harian_${tgl}.pdf`, dailyHtml);
 }
 
-function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
+function renderMonthlyReportHtml(ctx, patrolPhotoModeVal) {
   const { site, ym, lastDay, periodeLabel, absLogs, ptrLogs, kegLogs } = ctx;
   const sitePersonel = STATE.personel.filter(p => site === 'ALL SITE' || p.Site_Penempatan === site);
   const isHarum = site.toUpperCase().includes('HARUM');
@@ -3724,15 +3998,27 @@ function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
       <td style="border:1px solid #94a3b8; padding:3px;">${esc(r.Catatan_Temuan)}</td>
     </tr>`).join('') || `<tr><td colspan="6" style="border:1px solid #94a3b8; padding:6px; text-align:center;">Belum ada log scan patroli periode ini.</td></tr>`;
 
-  // KUMPULKAN DOKUMENTASI MULTI-FOTO KEGIATAN & PATROLI
+  const apelHtml = apelLogs.map((r, i) => `
+    <tr>
+      <td style="border:1px solid #94a3b8; padding:4px; text-align:center;">${i + 1}</td>
+      <td style="border:1px solid #94a3b8; padding:4px; text-align:center;">${esc(r.Tanggal)} ${esc(r.Jam)}</td>
+      <td style="border:1px solid #94a3b8; padding:4px;">${esc(r.Area_Lokasi)}</td>
+      <td style="border:1px solid #94a3b8; padding:4px;"><b>${esc(r.Judul_Kegiatan)}</b> — ${esc(r.Uraian_Lengkap)}</td>
+      <td style="border:1px solid #94a3b8; padding:4px;">${esc(r.Nama_Petugas)}</td>
+    </tr>`).join('') || `<tr><td colspan="5" style="border:1px solid #94a3b8; padding:6px; text-align:center;">Belum ada catatan Apel / Binjas / Meeting Morning periode ini.</td></tr>`;
+
+  // BAB VII: DOKUMENTASI FOTO PATROLI (MERATA SEMUA PETUGAS)
+  const ptrPhotoPack = collectPatroliPhotoItems(ptrLogs, patrolPhotoModeVal || 'BALANCED_24');
+  const shownPtrPhotos = ptrPhotoPack.items;
+
+  // BAB VIII: DOKUMENTASI FOTO KEGIATAN (VENDOR, LOST & FOUND, LK, RUTIN & APEL)
   const allKegPhotos = collectKegiatanPhotoItems(kegLogs);
-  const allPtrPhotos = collectPatroliPhotoItems(ptrLogs);
-  const limitNum = patrolPhotoLimitVal === 'ALL' ? allPtrPhotos.length : (Number(patrolPhotoLimitVal) || 36);
-  const shownPtrPhotos = allPtrPhotos.slice(0, limitNum);
 
   const summaryEl = document.getElementById('monthlyPhotoSummary');
   if (summaryEl) {
-    summaryEl.innerHTML = `<i class="fa-solid fa-images text-amber-400 mr-1"></i>Kegiatan: <b>${allKegPhotos.length}</b> foto • Patroli: <b>${shownPtrPhotos.length}/${allPtrPhotos.length}</b> foto`;
+    const baseSummary = `<i class="fa-solid fa-images text-amber-400 mr-1"></i>Bab VII Patroli: <b>${shownPtrPhotos.length}/${ptrPhotoPack.totalAll}</b> • Bab VIII Kegiatan: <b>${allKegPhotos.length}</b>`;
+    summaryEl.setAttribute('data-base-html', baseSummary);
+    summaryEl.innerHTML = baseSummary;
   }
 
   const isSukmul = site.toUpperCase().includes('SUKMUL');
@@ -3787,9 +4073,9 @@ function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
         <p style="text-align:justify; margin:4px 0;"><b>Dasar &amp; Sasaran:</b> Perjanjian kontrak kerja sama jasa pengamanan serta Surat Perintah Tugas Direktur PT. Security Intelligence Service untuk memberikan pelayanan optimal (5S: Salam, Sapa, Senyum, Sopan, Santun) kepada manajemen, pasien, dan pengunjung ${esc(site)}.</p>
 
         <h3 style="font-size:11.5px; font-weight:900; border-bottom:1.5px solid #dc2626; padding-bottom:2px; margin:14px 0 6px;">III. KEKUATAN PERSONEL &amp; SISTEM KERJA</h3>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-          <table style="width:100%; border-collapse:collapse; font-size:9.5px;">
-            <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;">Jabatan</th><th style="padding:4px;border:1px solid #09090b;">Pola</th><th style="padding:4px;border:1px solid #09090b;">Jml</th></tr></thead>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; align-items:start;">
+          <table style="width:100%; border-collapse:collapse; font-size:9.5px; table-layout:fixed;">
+            <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;width:54%;">Jabatan</th><th style="padding:4px;border:1px solid #09090b;width:30%;">Pola</th><th style="padding:4px;border:1px solid #09090b;width:16%;">Jml</th></tr></thead>
             <tbody>
               <tr><td style="border:1px solid #94a3b8;padding:3px;">Chief Security / Korlap</td><td style="border:1px solid #94a3b8;padding:3px;">Non Shift</td><td style="border:1px solid #94a3b8;padding:3px;text-align:center;">${nChief}</td></tr>
               <tr><td style="border:1px solid #94a3b8;padding:3px;">Admin Security</td><td style="border:1px solid #94a3b8;padding:3px;">Non Shift</td><td style="border:1px solid #94a3b8;padding:3px;text-align:center;">${nAdmin}</td></tr>
@@ -3799,13 +4085,13 @@ function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
               <tr style="background:#f1f5f9;font-weight:900;"><td colspan="2" style="border:1px solid #94a3b8;padding:3px;">TOTAL PERSONEL AKTIF</td><td style="border:1px solid #94a3b8;padding:3px;text-align:center;">${sitePersonel.length}</td></tr>
             </tbody>
           </table>
-          <table style="width:100%; border-collapse:collapse; font-size:9.5px;">
-            <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;">Pola Shift</th><th style="padding:4px;border:1px solid #09090b;">Jam Tugas (WIB)</th></tr></thead>
+          <table style="width:100%; border-collapse:collapse; font-size:9.5px; table-layout:fixed;">
+            <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;width:36%;">Pola Shift</th><th style="padding:4px;border:1px solid #09090b;width:64%;">Jam Tugas (WIB)</th></tr></thead>
             <tbody>
-              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;">Shift 1 (Pagi)</td><td style="border:1px solid #94a3b8;padding:4px;">08:00 s/d 20:00 WIB (12 Jam)</td></tr>
-              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;">Shift 2 (Malam)</td><td style="border:1px solid #94a3b8;padding:4px;">20:00 s/d 08:00 WIB (12 Jam)</td></tr>
-              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;">Non Shift</td><td style="border:1px solid #94a3b8;padding:4px;">Sen–Jum 07:00–16:00<br/>Sabtu 07:00–12:00</td></tr>
-              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;">Rotasi Regu</td><td style="border:1px solid #94a3b8;padding:4px;">2 Pagi – 2 Malam – 2 Off (+ SB)</td></tr>
+              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;vertical-align:top;">Shift 1 (Pagi)</td><td style="border:1px solid #94a3b8;padding:4px;vertical-align:top;">08:00 s/d 20:00 WIB (12 Jam)</td></tr>
+              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;vertical-align:top;">Shift 2 (Malam)</td><td style="border:1px solid #94a3b8;padding:4px;vertical-align:top;">20:00 s/d 08:00 WIB (12 Jam)</td></tr>
+              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;vertical-align:top;">Non Shift</td><td style="border:1px solid #94a3b8;padding:4px;vertical-align:top;">Sen–Jum 07:00–16:00<br/>Sabtu 07:00–12:00</td></tr>
+              <tr><td style="border:1px solid #94a3b8;padding:4px;font-weight:700;vertical-align:top;">Rotasi Regu</td><td style="border:1px solid #94a3b8;padding:4px;vertical-align:top;">2 Pagi – 2 Malam – 2 Off (+ SB)</td></tr>
             </tbody>
           </table>
         </div>
@@ -3848,23 +4134,34 @@ function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
           <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;">No</th><th style="padding:4px;border:1px solid #09090b;">Tanggal</th><th style="padding:4px;border:1px solid #09090b;">Jam</th><th style="padding:4px;border:1px solid #09090b;">TKP</th><th style="padding:4px;border:1px solid #09090b;">Uraian Kejadian</th><th style="padding:4px;border:1px solid #09090b;">Petugas</th></tr></thead>
           <tbody>${lkHtml}</tbody>
         </table>
-
-        <h3 style="font-size:11px; font-weight:900; border-bottom:1.5px solid #dc2626; padding-bottom:2px; margin:8px 0 5px;">VII. REKAP PATROLI AREA BARCODE (${ptrLogs.length} Scan) &amp; APEL (${apelLogs.length} Kegiatan)</h3>
-        <table style="width:100%; border-collapse:collapse; font-size:8.5px; margin-bottom:14px;">
-          <thead style="background:#09090b; color:#fff;"><tr><th style="padding:3px;border:1px solid #09090b;">No</th><th style="padding:3px;border:1px solid #09090b;">Waktu</th><th style="padding:3px;border:1px solid #09090b;">Area Patroli</th><th style="padding:3px;border:1px solid #09090b;">Petugas</th><th style="padding:3px;border:1px solid #09090b;">Status</th><th style="padding:3px;border:1px solid #09090b;">Catatan</th></tr></thead>
-          <tbody>${ptrSummaryRows}</tbody>
-        </table>
       </div>
 
       <div class="page-break">
         ${headerKop}
-        <h3 style="font-size:11px; font-weight:900; border-bottom:1.5px solid #dc2626; padding-bottom:2px; margin:8px 0 6px;">VIII. DOKUMENTASI FOTO KEGIATAN &amp; PATROLI</h3>
+        <h3 style="font-size:11px; font-weight:900; border-bottom:1.5px solid #dc2626; padding-bottom:2px; margin:8px 0 5px;">VII. REKAP &amp; DOKUMENTASI PATROLI AREA BARCODE (${ptrLogs.length} Scan)</h3>
 
-        <h4 style="font-size:10px; font-weight:900; margin:6px 0 5px; color:#09090b;">A. Dokumentasi Kegiatan, Vendor, Lost &amp; Found, LK &amp; Apel (${allKegPhotos.length} Foto)</h4>
-        ${buildReportPhotoGridHtml(allKegPhotos, 2, 150)}
+        <h4 style="font-size:10px; font-weight:900; margin:6px 0 4px; color:#09090b;">A. Log Scan Patroli Area Barcode</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:8.5px; margin-bottom:12px;">
+          <thead style="background:#09090b; color:#fff;"><tr><th style="padding:3px;border:1px solid #09090b;">No</th><th style="padding:3px;border:1px solid #09090b;">Waktu</th><th style="padding:3px;border:1px solid #09090b;">Area Patroli</th><th style="padding:3px;border:1px solid #09090b;">Petugas</th><th style="padding:3px;border:1px solid #09090b;">Status</th><th style="padding:3px;border:1px solid #09090b;">Catatan</th></tr></thead>
+          <tbody>${ptrSummaryRows}</tbody>
+        </table>
 
-        <h4 style="font-size:10px; font-weight:900; margin:10px 0 5px; color:#09090b;">B. Dokumentasi Patroli Area Barcode (Menampilkan ${shownPtrPhotos.length} dari ${allPtrPhotos.length} Foto)</h4>
-        ${buildReportPhotoGridHtml(shownPtrPhotos, 3, 112)}
+        <h4 style="font-size:10px; font-weight:900; margin:10px 0 5px; color:#09090b;">B. Dokumentasi Foto Patroli Area Barcode (Menampilkan ${shownPtrPhotos.length} dari ${ptrPhotoPack.totalAll} Foto • ${esc(ptrPhotoPack.modeLabel)})</h4>
+        ${buildReportPhotoGridHtml(shownPtrPhotos, 3, 135)}
+      </div>
+
+      <div class="page-break">
+        ${headerKop}
+        <h3 style="font-size:11px; font-weight:900; border-bottom:1.5px solid #dc2626; padding-bottom:2px; margin:8px 0 6px;">VIII. LAPORAN KEGIATAN, APEL &amp; DOKUMENTASI FOTO KEGIATAN</h3>
+
+        <h4 style="font-size:10px; font-weight:900; margin:6px 0 4px; color:#09090b;">A. Rekap Apel, Binjas &amp; Meeting Morning (${apelLogs.length} Kegiatan)</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:9px; margin-bottom:12px;">
+          <thead style="background:#09090b; color:#fff;"><tr><th style="padding:4px;border:1px solid #09090b;">No</th><th style="padding:4px;border:1px solid #09090b;">Waktu</th><th style="padding:4px;border:1px solid #09090b;">Area</th><th style="padding:4px;border:1px solid #09090b;">Kegiatan &amp; Uraian</th><th style="padding:4px;border:1px solid #09090b;">Petugas</th></tr></thead>
+          <tbody>${apelHtml}</tbody>
+        </table>
+
+        <h4 style="font-size:10px; font-weight:900; margin:8px 0 5px; color:#09090b;">B. Dokumentasi Foto Kegiatan, Vendor, Lost &amp; Found, LK &amp; Apel (${allKegPhotos.length} Foto)</h4>
+        ${buildReportPhotoGridHtml(allKegPhotos, 2, 175)}
       </div>
 
       <div>
@@ -3881,12 +4178,15 @@ function renderMonthlyReportHtml(ctx, patrolPhotoLimitVal) {
 
 function rerenderMonthlyReportPreview() {
   if (!STATE.monthlyReportCache) return;
-  const limitVal = document.getElementById('monthlyPatroliPhotoLimit')?.value || '36';
-  const html = renderMonthlyReportHtml(STATE.monthlyReportCache, limitVal);
+  const modeVal = document.getElementById('monthlyPatroliPhotoLimit')?.value || 'BALANCED_24';
+  const html = renderMonthlyReportHtml(STATE.monthlyReportCache, modeVal);
   const printEl = document.getElementById('printArea');
   const prevEl = document.getElementById('reportPreviewContent');
-  if (printEl) printEl.innerHTML = html;
-  if (prevEl) prevEl.innerHTML = html;
+  if (printEl) printEl.innerHTML = '';
+  if (prevEl) {
+    prevEl.innerHTML = html;
+    hydrateReportPreviewImages(prevEl);
+  }
 }
 
 async function printMonthlyReport(optSite, optMonth) {
@@ -3921,8 +4221,8 @@ async function printMonthlyReport(optSite, optMonth) {
     STATE.monthlyReportCache = ctx;
 
     const limitSel = document.getElementById('monthlyPatroliPhotoLimit');
-    if (limitSel) limitSel.value = '36';
-    const monthlyHtml = renderMonthlyReportHtml(ctx, '36');
+    if (limitSel) limitSel.value = 'BALANCED_24';
+    const monthlyHtml = renderMonthlyReportHtml(ctx, 'BALANCED_24');
     openReportPreview(
       'PRATINJAU LAPORAN BULANAN',
       `${site} • ${periodeLabel}`,
